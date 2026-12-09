@@ -47,4 +47,6 @@ int unmount_drives_in(const std::string &sandbox_tmp);
 
 int reap_sandboxes(const std::string &keep = "");
 
+bool mount_nullfs(const char *src, const char *dst);
+
 #endif

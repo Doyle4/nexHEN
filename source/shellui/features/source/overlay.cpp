@@ -20,14 +20,15 @@ along with this program; see the file COPYING. If not, see
 #include "log.h"
 #include "sdk_defs.h"
 #include "shellui.h"
+#include "system.h"
 #include "system_includes.h"
 
-#include "mono_defs.h"
-#include "mono_funcs.h"
+#include "defs.h"
+#include "funcs.h"
 
-#include "mono_hooks.h"
-#include "mono_utilities.h"
 #include "overlay.h"
+#include "shellui_hooks.h"
+#include "utilities.h"
 
 #include "overlay_internal.h"
 #include <time.h>
@@ -757,17 +758,32 @@ void sample_overlay(time_t now) {
     static double fps_sum;
     static unsigned fps_count;
     static float fps_low;
+    static int64_t stats_since;
+    static bool stats_reported;
 
     if (app != stats_app) {
       stats_app = app;
       fps_sum = 0.0;
       fps_count = 0;
       fps_low = 0.0f;
+      stats_since = uptime_ms();
+      stats_reported = false;
     }
 
     float fps = 0.0f;
     bool read = fps_reading(app, fps);
     bool measured = read && fps > 0.0f;
+
+    if (app > 0 && !stats_reported) {
+      if (measured) {
+        stats_reported = true;
+        hen_log(INFO, "[FPS] Overlay shows %.1f fps for app %d", fps, app);
+      } else if (uptime_ms() - stats_since >= 15000) {
+        stats_reported = true;
+        hen_log(WARN, "[FPS] Overlay has had no FPS reading for app %d in 15 s",
+                app);
+      }
+    }
 
     if (measured) {
       fps_sum += fps;

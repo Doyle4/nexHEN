@@ -539,6 +539,8 @@ bool run_install(int id, const std::string &target, const std::string &label) {
 #ifdef __ORBIS__
 
 constexpr uint32_t bgft_task_missing = 0x80990019;
+constexpr uint32_t bgft_task_queued = 0x80990086;
+constexpr int bgft_sub_types = 5;
 constexpr int missing_polls = 3;
 
 static struct Backend {
@@ -553,6 +555,7 @@ static struct Backend {
   int (*resume)(int) = nullptr;
   int (*stop)(int) = nullptr;
   int (*unregister)(int) = nullptr;
+  int (*find)(const char *, int, int *) = nullptr;
   bool ready = false;
   BgftHeap memory{MAP_FAILED, 1024 * 1024};
 } backend;
@@ -567,7 +570,7 @@ static std::string error_text(const char *operation, int code) {
   if ((uint32_t)code == 0x80990088 || (uint32_t)code == 0x80990015)
     result = "Conflicts with installed title";
 
-  if ((uint32_t)code == 0x80990086)
+  if ((uint32_t)code == bgft_task_queued)
     result += " (already in the system download queue)";
 
   return result;
@@ -652,9 +655,43 @@ static bool init_backend(std::string &error) {
                    "cancel");
   resolve_optional(handle, "sceBgftServiceIntDownloadUnregisterTask",
                    backend.unregister, "unregister");
+  resolve_optional(handle, "sceBgftServiceDownloadFindTaskByContentId",
+                   backend.find, "find task");
   backend.ready = true;
 
   return true;
+}
+
+static bool clear_queued_task(const std::string &content) {
+  if (content.empty() || !backend.find || !backend.unregister)
+    return false;
+
+  bool cleared = false;
+
+  for (int sub_type = 0; sub_type < bgft_sub_types; sub_type++) {
+    int task = -1;
+    const int rc = backend.find(content.c_str(), sub_type, &task);
+
+    if (rc || task < 0)
+      continue;
+
+    if (backend.stop)
+      backend.stop(task);
+
+    const int removed = backend.unregister(task);
+
+    hen_log(removed ? WARN : INFO,
+            "[PKG] Stale task %d for %s (sub type %d) %s", task,
+            content.c_str(), sub_type,
+            removed ? "could not be removed" : "removed from system Downloads");
+
+    cleared |= removed == 0;
+  }
+
+  if (!cleared)
+    hen_log(INFO, "[PKG] No stale task found for %s", content.c_str());
+
+  return cleared;
 }
 
 static bool local_info(std::string &path, uint64_t &size, std::string &content,
@@ -718,7 +755,19 @@ static bool local_info(std::string &path, uint64_t &size, std::string &content,
 }
 
 bool run_install(int id, const std::string &target, const std::string &label) {
+  int owned = -1;
+
   auto fail = [&](const std::string &message) {
+    if (owned >= 0) {
+      if (backend.stop)
+        backend.stop(owned);
+
+      if (backend.unregister)
+        backend.unregister(owned);
+
+      hen_log(INFO, "[PKG] Removed task %d from system Downloads", owned);
+    }
+
     hen_log(INFO, "[PKG] %s: %s", label.c_str(), message.c_str());
     set_state(id, QState::Error, message);
     notify("Install failed: %s", label.c_str());
@@ -761,12 +810,22 @@ bool run_install(int id, const std::string &target, const std::string &label) {
 
   int task = -1;
 
-  rc = remote_target(target) ? backend.remote(&params.param, &task)
-                             : backend.local(&params, &task);
+  auto register_task = [&]() {
+    task = -1;
+
+    return remote_target(target) ? backend.remote(&params.param, &task)
+                                 : backend.local(&params, &task);
+  };
+
+  rc = register_task();
+
+  if ((uint32_t)rc == bgft_task_queued && clear_queued_task(content))
+    rc = register_task();
 
   if (rc || task < 0)
     return fail(error_text("Register package", rc));
 
+  owned = task;
   rc = backend.start(task);
 
   if (rc)
@@ -823,8 +882,10 @@ bool run_install(int id, const std::string &target, const std::string &label) {
         return false;
       }
 
-      if (++misses >= 15)
+      if (++misses >= 15) {
+        owned = -1;
         return fail("Lost track of install");
+      }
 
       sleep(1);
       continue;

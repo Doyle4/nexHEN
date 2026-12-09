@@ -23,9 +23,9 @@ along with this program; see the file COPYING. If not, see
 #include "system_includes.h"
 #include "xml.h"
 
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_helpers.h"
+#include "defs.h"
+#include "funcs.h"
+#include "helpers.h"
 
 struct ToolboxItem {
   const char *parent;
@@ -66,14 +66,14 @@ inline constexpr ToolboxItem toolbox_items[] = {
      "Load plugins into the running game", "plugins"},
     {"", "id_cheats", "Cheats", "setting_list",
      "Cheats for the running game and cheat downloads", "cheats"},
-#ifdef __PROSPERO__
-    {"id_cheats", "id_selected_cheats_repo", "Cheat Source", "list",
+    {"id_cheats", "id_config_cheats_source", "Cheat Source", "list",
      "Where cheat downloads come from", nullptr},
-    {"id_selected_cheats_repo", "id_selected_cheats_repo_1", "etaHEN",
+    {"id_config_cheats_source", "id_config_cheats_source_etahen", "etaHEN",
      "list_item", "", nullptr},
-    {"id_selected_cheats_repo", "id_selected_cheats_repo_2", "GoldHEN",
+    {"id_config_cheats_source", "id_config_cheats_source_goldhen", "GoldHEN",
      "list_item", "", nullptr},
-#endif
+    {"id_config_cheats_source", "id_config_cheats_source_onionhen", "OnionHEN",
+     "list_item", "", nullptr},
     {"id_cheats", "id_dl_cheats", "Download Cheats", "button",
      "Gets the latest cheats for the running game", "download"},
     {"id_cheats", "id_dl_all_cheats", "Download All Cheats", "button",
@@ -224,6 +224,13 @@ inline constexpr ToolboxItem toolbox_items[] = {
     {"id_system", "id_config_home_screen_show_title_ids",
      "Show Title IDs on Home Screen", "toggle_switch",
      "Shows the title ID on each game tile", "title_ids"},
+#ifdef __ORBIS__
+    {"id_system", "id_config_home_screen_hide_psn_tiles",
+     "Hide PSN Tiles on Home Screen", "toggle_switch",
+     "Hides What's New, PlayStation Store, Live from PlayStation and other PSN "
+     "items",
+     "title_ids"},
+#endif
     {"id_system", "id_config_disc_close_player", "Close Disc Player on Load",
      "toggle_switch", "Closes the disc player once " NAME " has loaded from it",
      "disc"},

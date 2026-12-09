@@ -38,6 +38,10 @@ double previous_time;
 double ready_since;
 bool failed;
 bool headset_shown;
+bool reading_logged;
+bool range_logged;
+int announced_app = -1;
+char failure_detail[96];
 process_info pending_detach;
 
 bool same_process(const process_info &a, const process_info &b) {
@@ -95,11 +99,6 @@ process_info game_process(int app) {
 bool read_count(int app, const process_info &process, uint64_t &count,
                 uint64_t &port, uintptr_t &base, bool &headset,
                 bool headset_only = false) {
-  if (!headset_only && (kernel_get_fw_version() >> 16) != 0x1100) {
-    errno = ENOTSUP;
-    return false;
-  }
-
   const pid_t pid = process.process_id;
 
   if (pt_attach(pid)) {
@@ -111,6 +110,8 @@ bool read_count(int app, const process_info &process, uint64_t &count,
 
   int dce_fd = -1;
   const char *stage = "identity";
+
+  failure_detail[0] = 0;
 
   errno = 0;
 
@@ -133,10 +134,25 @@ bool read_count(int app, const process_info &process, uint64_t &count,
     dynlib_obj_t obj{};
 
     if (kernel_dynlib_handle(pid, "libSceVideoOut.sprx", &handle) ||
-        kernel_dynlib_obj(pid, handle, &obj) || obj.textsize != 0x18000 ||
-        kernel_dynlib_dlsym(pid, handle, "sceVideoOutGetFlipStatus") !=
-            (intptr_t)(obj.mapbase + 0xba20))
+        kernel_dynlib_obj(pid, handle, &obj)) {
+      snprintf(failure_detail, sizeof(failure_detail),
+               "libSceVideoOut.sprx not found");
       return false;
+    }
+
+    const intptr_t flip_status =
+        kernel_dynlib_dlsym(pid, handle, "sceVideoOutGetFlipStatus");
+
+    if (obj.textsize != 0x18000 ||
+        flip_status != (intptr_t)(obj.mapbase + 0xba20)) {
+      snprintf(failure_detail, sizeof(failure_detail),
+               "firmware %x.%02x, text size 0x%lx, GetFlipStatus at +0x%lx",
+               (kernel_get_fw_version() >> 24) & 0xff,
+               (kernel_get_fw_version() >> 16) & 0xff,
+               (unsigned long)obj.textsize,
+               (unsigned long)(flip_status - (intptr_t)obj.mapbase));
+      return false;
+    }
 
     const uint8_t signature[] = {0x48, 0x89, 0xe2, 0xbe, 0x03, 0x82,
                                  0x30, 0xc0, 0x45, 0x31, 0xf6, 0x48,
@@ -145,8 +161,11 @@ bool read_count(int app, const process_info &process, uint64_t &count,
     uint8_t actual[sizeof(signature)];
 
     if (pt_copyout(pid, obj.mapbase + 0x15a9, actual, sizeof(actual)) ||
-        memcmp(actual, signature, sizeof(actual)))
+        memcmp(actual, signature, sizeof(actual))) {
+      snprintf(failure_detail, sizeof(failure_detail),
+               "flip code signature differs");
       return false;
+    }
 
     uint64_t slot[2]{}, entry[2]{}, callback = 0;
     int remote_fd = -1;
@@ -159,8 +178,12 @@ bool read_count(int app, const process_info &process, uint64_t &count,
         callback != obj.mapbase + 0x1550 ||
         pt_copyout(pid, entry[0] + 0x438, &port, sizeof(port)) ||
         pt_copyout(pid, obj.mapbase + 0x1c034, &remote_fd, sizeof(remote_fd)) ||
-        remote_fd < 0)
+        remote_fd < 0) {
+      snprintf(failure_detail, sizeof(failure_detail),
+               "flip port not set up yet (slot 0x%lx, fd %d)",
+               (unsigned long)slot[1], remote_fd);
       return false;
+    }
 
     stage = "DCE descriptor";
 
@@ -216,8 +239,8 @@ bool read_count(int app, const process_info &process, uint64_t &count,
   }
 
   if (!ok && !failed)
-    hen_log(ERROR, "[FPS] Sample failed: pid=%d stage=%s errno=%d", pid, stage,
-            error);
+    hen_log(ERROR, "[FPS] Sample failed: pid=%d stage=%s errno=%d%s%s", pid,
+            stage, error, failure_detail[0] ? ": " : "", failure_detail);
 
   errno = error;
 
@@ -234,6 +257,8 @@ void stop_fps() {
   ready_since = 0;
   failed = false;
   headset_shown = false;
+  reading_logged = false;
+  range_logged = false;
   worker_publish_fps(-1, 0, 0);
 }
 
@@ -306,6 +331,21 @@ void update_fps(unsigned options) {
 
   int app = worker_game_app();
 
+  if (app > 0 && app != announced_app) {
+    const process_info game = game_process(app);
+
+    announced_app = app;
+    hen_log(INFO,
+            "[FPS] Game app=%x pid=%d %s; game overlay %s, FPS counter %s", app,
+            game.process_id,
+            game.tid.empty() ? "(no CUSA process yet)" : game.tid.c_str(),
+            (options & SHELLUI_OPTION_GAME) ? "on" : "off",
+            (options & SHELLUI_OPTION_FPS) ? "on" : "off");
+  } else if (app <= 0 && announced_app > 0) {
+    announced_app = -1;
+    hen_log(INFO, "[FPS] No game in focus; sampling stopped");
+  }
+
   if (!(options & SHELLUI_OPTION_GAME) || app <= 0) {
     if (active_app != -1)
       stop_fps();
@@ -332,6 +372,8 @@ void update_fps(unsigned options) {
     previous_time = 0;
     ready_since = 0;
     failed = false;
+    reading_logged = false;
+    range_logged = false;
     worker_publish_fps(-1, 0, 0);
   }
 
@@ -396,10 +438,23 @@ void update_fps(unsigned options) {
       elapsed >= 0.2 && elapsed <= 5) {
     double fps = (count - previous_count) / elapsed;
 
-    if (fps <= 245)
+    if (fps <= 245) {
+      if (!reading_logged) {
+        reading_logged = true;
+        hen_log(INFO, "[FPS] First reading %.1f fps for pid %d", fps,
+                process.process_id);
+      }
+
       worker_publish_fps(app, (uint32_t)(fps * 100 + 0.5), (uint32_t)ts.tv_sec);
-    else
+    } else {
+      if (!range_logged) {
+        range_logged = true;
+        hen_log(WARN, "[FPS] Discarded %.1f fps from pid %d (above 245)", fps,
+                process.process_id);
+      }
+
       worker_publish_fps(-1, 0, 0);
+    }
   } else if (previous_time) {
     worker_publish_fps(-1, 0, 0);
   }

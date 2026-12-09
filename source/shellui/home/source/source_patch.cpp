@@ -24,8 +24,8 @@ along with this program; see the file COPYING. If not, see
 #include "log.h"
 #include "system_includes.h"
 
+#include "defs.h"
 #include "hbc.h"
-#include "mono_defs.h"
 #include "nav_patch.h"
 
 #ifdef __PROSPERO__

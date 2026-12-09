@@ -27,14 +27,14 @@ along with this program; see the file COPYING. If not, see
 #include "version.h"
 
 #include "core.h"
+#include "defs.h"
 #include "folders.h"
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_helpers.h"
-#include "mono_hooks.h"
-#include "mono_utilities.h"
+#include "funcs.h"
+#include "helpers.h"
 #include "nav_patch.h"
 #include "overlay.h"
+#include "shellui_hooks.h"
+#include "utilities.h"
 
 static unsigned payload_lock;
 char payload_catalogue[131072];
@@ -496,7 +496,10 @@ void update_payloads() {
     const bool cheats = toolbox_action && (action == ACTION_CHEAT_DOWNLOAD ||
                                            action == ACTION_CHEAT_DOWNLOAD_ALL);
     bool ok = toolbox_action
-                  ? action_ipc(action, response, cheats ? 1 : -1)
+                  ? action_ipc(action, response,
+                               cheats ? (int32_t)number_setting(
+                                            SHELLUI_NUMBER_CHEAT_SOURCE)
+                                      : -1)
                   : payload_ipc(command, nullptr, false, false, response);
 
     if (cheats) {

@@ -22,9 +22,9 @@ along with this program; see the file COPYING. If not, see
 #include "log.h"
 #include "system_includes.h"
 
+#include "defs.h"
 #include "hbc.h"
-#include "mono_defs.h"
-#include "mono_utilities.h"
+#include "utilities.h"
 
 #ifdef __PROSPERO__
 using namespace hbc;

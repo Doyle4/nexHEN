@@ -64,12 +64,12 @@ along with this program; see the file COPYING. If not, see
 #define RPC_SERVER_PORT 8000
 
 #define SYSTEM_TMP "/system_tmp/"
-#define HEN_TMP SYSTEM_TMP NAME "/"
-#define PAYLOAD_TMP HEN_TMP "payloads/"
+#define SYS_TMP SYSTEM_TMP NAME "/"
+#define PAYLOAD_TMP SYS_TMP "payloads/"
 
 static inline void hen_tmp_prepare() {
-  mkdir(HEN_TMP, 0777);
-  chmod(HEN_TMP, 0777);
+  mkdir(SYS_TMP, 0777);
+  chmod(SYS_TMP, 0777);
   mkdir(PAYLOAD_TMP, 0777);
   chmod(PAYLOAD_TMP, 0777);
 }
@@ -89,13 +89,15 @@ static inline void hen_tmp_prepare() {
 #define PAYLOAD_DIR HEN_DIRECTORY "payloads/"
 #define PKGS_DIR HEN_DIRECTORY "pkgs/"
 #define PLUGIN_DIR HEN_DIRECTORY "plugins/"
+#define PAYLOAD_MANAGER_DIR DATA_DIR "pldmgr/payloads/"
 
-#define DISC_PASS_MARKER HEN_TMP "nexhen-disc-pass"
-#define CLOCK_MARKER HEN_TMP "nexhen-clock"
-#define WELCOME_MARKER HEN_TMP "nexhen-welcome"
-#define DAEMON_READY_MARKER HEN_TMP "daemon_ready"
-#define SHELLUI_READY_MARKER HEN_TMP "shellui_ready"
-#define UPDATE_PENDING_MARKER HEN_DIRECTORY "update.pending"
+#define DISC_PASS_MARKER SYS_TMP "nexhen-disc-pass"
+#define CLOCK_MARKER SYS_TMP "nexhen-clock"
+#define WELCOME_MARKER SYS_TMP "nexhen-welcome"
+#define DAEMON_READY_MARKER SYS_TMP "daemon_ready"
+#define SHELLUI_READY_MARKER SYS_TMP "shellui_ready"
+#define UPDATE_PENDING_MARKER SYS_TMP "update.pending"
+#define UPDATE_CHECKED_MARKER SYS_TMP "update_checked"
 
 #ifdef __ORBIS__
 
@@ -105,9 +107,9 @@ static inline void hen_tmp_prepare() {
 
 #ifdef __PROSPERO__
 
-#define DAEMON_RESTART_MARKER HEN_TMP "daemon_restart"
-#define HEADSET_FILE HEN_TMP "nexhen-headset"
-#define THREAD_REGISTRY HEN_TMP "shellui.threads"
+#define DAEMON_RESTART_MARKER SYS_TMP "daemon_restart"
+#define HEADSET_FILE SYS_TMP "nexhen-headset"
+#define THREAD_REGISTRY SYS_TMP "shellui.threads"
 
 #define RNPS_DUMP_DIR HEN_DIRECTORY "dumps/"
 

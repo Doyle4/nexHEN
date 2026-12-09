@@ -22,10 +22,10 @@ along with this program; see the file COPYING. If not, see
 #include "system.h"
 #include "system_includes.h"
 
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_helpers.h"
-#include "mono_utilities.h"
+#include "defs.h"
+#include "funcs.h"
+#include "helpers.h"
+#include "utilities.h"
 
 #ifdef __ORBIS__
 

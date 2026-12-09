@@ -21,10 +21,10 @@ along with this program; see the file COPYING. If not, see
 #include "system_includes.h"
 #include "xml.h"
 
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_helpers.h"
-#include "mono_hooks.h"
+#include "defs.h"
+#include "funcs.h"
+#include "helpers.h"
+#include "shellui_hooks.h"
 #include "toolbox_internal.h"
 
 namespace {
@@ -94,7 +94,7 @@ void append_cheats(XMLDocument &doc, XMLElement *list) {
   cheat_enabled_ids.clear();
 
   if (!running) {
-    list->SetAttribute("initial_focus_to", "id_selected_cheats_repo");
+    list->SetAttribute("initial_focus_to", "id_config_cheats_source");
     return;
   }
 #endif

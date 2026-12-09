@@ -19,14 +19,14 @@ along with this program; see the file COPYING. If not, see
 
 #pragma once
 
+#include "defs.h"
+#include "funcs.h"
 #include "globals.h"
 #include "log.h"
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_hooks.h"
-#include "mono_utilities.h"
 #include "nav_patch.h"
+#include "shellui_hooks.h"
 #include "system_includes.h"
+#include "utilities.h"
 
 #ifdef __PROSPERO__
 namespace hbc {

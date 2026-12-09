@@ -19,6 +19,7 @@ along with this program; see the file COPYING. If not, see
 
 #include "globals.h"
 #include "log.h"
+#include "payload.h"
 #include "sdk_defs.h"
 #include "system.h"
 #include "system_includes.h"
@@ -28,12 +29,16 @@ along with this program; see the file COPYING. If not, see
 DECLARE_ASSET(ca_roots_pem)
 
 #define DOWNLOAD_LIMIT (64u * 1024u * 1024u)
+#define UPDATE_CHECK_BYTES (128u * 1024u)
+#define UPDATE_CHECK_ATTEMPTS 6
+#define UPDATE_CHECK_DELAY 20
 
 struct download_sink {
   int file;
   std::string *text;
   size_t total;
   bool failed;
+  size_t limit;
 };
 
 template <typename T>
@@ -221,17 +226,17 @@ static const sce_http_api *sce_http_client() {
 
   for (unsigned i = 0; i < 4; ++i) {
     uint32_t handle = 0;
+    int rc = sceSysmoduleLoadModuleInternal(modules[i].id);
 
-    if (kernel_dynlib_handle(getpid(), modules[i].name, &handle)) {
-      int rc = sceSysmoduleLoadModuleInternal(modules[i].id);
-
-      if (rc)
-        hen_log(WARN, "[HTTP] sysmodule 0x%x did not load (0x%x)",
-                modules[i].id, (unsigned)rc);
-    }
+    if (rc)
+      hen_log(WARN, "[HTTP] sysmodule 0x%x did not load (0x%x)", modules[i].id,
+              (unsigned)rc);
 
     if (!kernel_dynlib_handle(getpid(), modules[i].name, &handle))
       handles[i] = (int)handle;
+
+    hen_log(DEBUG, "[HTTP] sysmodule 0x%x loaded; %s handle %d", modules[i].id,
+            modules[i].name, handles[i]);
   }
 
   int net = handles[0];
@@ -389,6 +394,11 @@ static bool run_sce_download(const sce_http_api *api, const char *source,
             result = -1;
             break;
           }
+
+          if (sink.limit && sink.total >= sink.limit) {
+            count = 0;
+            break;
+          }
         }
 
         if (count < 0)
@@ -441,7 +451,7 @@ bool Downloader::fetch(const char *url, const char *path, bool quiet) {
     return false;
   }
 
-  download_sink sink{file, nullptr, 0, false};
+  download_sink sink{file, nullptr, 0, false, 0};
   bool ok = perform_download(url, sink);
 
   close(file);
@@ -454,12 +464,12 @@ bool Downloader::fetch(const char *url, const char *path, bool quiet) {
   return true;
 }
 
-bool Downloader::fetch_text(const char *url, std::string &text) {
+bool Downloader::fetch_text(const char *url, std::string &text, size_t limit) {
   std::lock_guard<std::mutex> guard(download_lock);
 
   text.clear();
 
-  download_sink sink{-1, &text, 0, false};
+  download_sink sink{-1, &text, 0, false, limit};
 
   if (perform_download(url, sink))
     return true;
@@ -526,4 +536,53 @@ bool start_update(const std::string &url, std::string &message) {
   message = "Downloading " + update_source;
 
   return true;
+}
+
+static void *update_check_thread(void *) {
+  std::string head;
+  Downloader downloader;
+  bool fetched = false;
+
+  for (int attempt = 0; attempt < UPDATE_CHECK_ATTEMPTS && !fetched;
+       ++attempt) {
+    if (attempt)
+      sleep(UPDATE_CHECK_DELAY);
+
+    fetched = downloader.fetch_text(UPDATE_URL, head, UPDATE_CHECK_BYTES);
+  }
+
+  if (!fetched) {
+    hen_log(WARN, "[Update] Could not check for a newer release");
+    return nullptr;
+  }
+
+  const release_tag latest = image_release(
+      reinterpret_cast<const uint8_t *>(head.data()), head.size());
+  const release_tag running = running_release();
+
+  if (latest.build < 0) {
+    hen_log(WARN, "[Update] The latest release has no " PLATFORM_NAME " tag");
+    return nullptr;
+  }
+
+  if (compare_release(latest, running) <= 0) {
+    hen_log(INFO, "[Update] Up to date (%s, latest %s)",
+            release_text(running).c_str(), release_text(latest).c_str());
+    return nullptr;
+  }
+
+  hen_log(PASS, "[Update] %s is available, running %s",
+          release_text(latest).c_str(), release_text(running).c_str());
+  notify(NAME_SYM " %s is available. Update it from the toolbox",
+         release_text(latest).c_str());
+
+  return nullptr;
+}
+
+void start_update_check() {
+  if (!access(UPDATE_CHECKED_MARKER, F_OK) ||
+      !touch_file(UPDATE_CHECKED_MARKER))
+    return;
+
+  spawn_thread(update_check_thread);
 }

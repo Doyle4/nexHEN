@@ -19,16 +19,16 @@ along with this program; see the file COPYING. If not, see
 #pragma once
 
 #include "config.h"
+#include "defs.h"
+#include "funcs.h"
 #include "log.h"
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_hooks.h"
-#include "mono_utilities.h"
 #include "overlay.h"
 #include "process.h"
 #include "sdk_defs.h"
 #include "shellui.h"
+#include "shellui_hooks.h"
 #include "system_includes.h"
+#include "utilities.h"
 #include <time.h>
 
 namespace overlay_detail {

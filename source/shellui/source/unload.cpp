@@ -75,7 +75,7 @@ void kill_threads() {
 }
 
 void unload_previous_images() {
-  DIR *dir = opendir(HEN_TMP);
+  DIR *dir = opendir(SYS_TMP);
 
   if (!dir)
     return;
@@ -86,7 +86,7 @@ void unload_previous_images() {
     std::string name = entry->d_name;
 
     if (!name.rfind("shellui_image_", 0))
-      records.push_back(HEN_TMP + name);
+      records.push_back(SYS_TMP + name);
   }
 
   closedir(dir);

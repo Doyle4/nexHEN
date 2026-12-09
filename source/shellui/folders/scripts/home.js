@@ -33,6 +33,7 @@ along with this program; see the file COPYING. If not, see
   var HAUL = {list: 33, image: 552, viewer: 501, space: 818, select: 95,
               key: "experiencesBySpaceIdState"};
   var REFOCUS_DELAY = 500;
+  var NUDGE_DELAY = 2000;
   var WATCH_REPORT = 5000;
   var WEBPACK = {list: 46, atom: 7};
   var LABEL_RETRY = 1000;
@@ -104,6 +105,8 @@ along with this program; see the file COPYING. If not, see
   var selectPatched = false;
   var wantedFocus = null;
   var resetVertical = null;
+  var homeNudged = false;
+  var hiddenFirst = {};
 
   log("starting on " + access.kind + ", instance " + instance + ", version " +
       version);
@@ -244,6 +247,9 @@ along with this program; see the file COPYING. If not, see
     tile.hubUri = hub;
     tile.linkUri = null;
 
+    if (!members.length && folders[index].titles.length)
+      tile.titleId = folders[index].titles[0];
+
     trace("tile|" + slot,
           "folder tile " + tile.id + " '" + tile.experienceName + "' with " +
               members.length + " member(s) in the row, copied from " +
@@ -268,10 +274,40 @@ along with this program; see the file COPYING. If not, see
   function fold(source, space) {
     var out = foldList(source, space);
 
-    if (out && out.length)
+    if (out && out.length) {
       foldedLists[space] = out;
 
+      if (space === SPACE)
+        nudgeHome();
+    }
+
     return out;
+  }
+
+  function nudgeHome() {
+    if (homeNudged || access.kind === "haul" ||
+        typeof g.setTimeout !== "function")
+      return;
+
+    homeNudged = true;
+    g.setTimeout(function () {
+      if (lastFocus) {
+        log("home already focused, no nudge needed");
+        return;
+      }
+
+      if (!focusDefault) {
+        log("home nudge skipped, space focus unavailable");
+        return;
+      }
+
+      try {
+        focusDefault(SPACE);
+        log("home nudged to the " + SPACE + " space");
+      } catch (e) {
+        log("nudging the home failed: " + e);
+      }
+    }, NUDGE_DELAY);
   }
 
   function patchHubViewer(exports) {
@@ -333,6 +369,94 @@ along with this program; see the file COPYING. If not, see
     return true;
   }
 
+  function experienceTitle(id, list) {
+    if (Array.isArray(list))
+      for (var i = 0; i < list.length; i++)
+        if (list[i] && list[i].id === id && typeof list[i].titleId === "string")
+          return list[i].titleId;
+
+    var match = typeof id === "string" && /[A-Z]{4}[0-9]{5}/.exec(id);
+
+    return match ? match[0] : "";
+  }
+
+  function folderHolding(titleId, experiences) {
+    for (var i = 0; i < experiences.length; i++) {
+      var id = experiences[i] && experiences[i].id;
+
+      if (!isFolder(id))
+        continue;
+
+      var index = parseInt(id.replace(/^.*[^0-9]/, ""), 10);
+      var folder = folders[index];
+
+      if (folder && folder.titles.indexOf(titleId) !== -1)
+        return id;
+    }
+
+    return "";
+  }
+
+  function foldedSelection(args) {
+    var experiences = args.experiences;
+
+    if (!Array.isArray(experiences) || !folders.length)
+      return "";
+
+    var present = {};
+
+    for (var i = 0; i < experiences.length; i++)
+      if (experiences[i])
+        present[experiences[i].id] = true;
+
+    var wanted = [args.selectedExperienceId, args.fallbackId];
+
+    for (var w = 0; w < wanted.length; w++) {
+      var id = wanted[w];
+
+      if (!id || present[id])
+        continue;
+
+      var titleId = experienceTitle(id, args.prevExperiences);
+      var folder = titleId && folderHolding(titleId, experiences);
+
+      if (folder) {
+        trace("select|" + id,
+              "focus for " + id + " moved to its folder " + folder);
+        return folder;
+      }
+    }
+
+    return "";
+  }
+
+  function shiftedFallback(args) {
+    var experiences = args.experiences;
+
+    if (args.prevExperiences !== undefined || !Array.isArray(experiences) ||
+        experiences.length < 2 || !experiences[0] || !experiences[1] ||
+        args.fallbackId !== experiences[1].id)
+      return null;
+
+    for (var space in hiddenFirst) {
+      var row = foldedLists[space];
+
+      if (hiddenFirst[space] && row && row[0] &&
+          row[0].id === experiences[0].id) {
+        var out = NX.copy(args);
+
+        out.fallbackId = experiences[0].id;
+        trace("fallback|" + space, "default focus in " + space +
+                                       " moved to the first tile " +
+                                       experiences[0].id);
+
+        return out;
+      }
+    }
+
+    return null;
+  }
+
   function patchSelectedExperience(exports) {
     var original = exports && exports.findSelectedExperienceId;
 
@@ -355,6 +479,21 @@ along with this program; see the file COPYING. If not, see
           }
 
         log("new folder " + id + " is not in the experiences yet");
+      }
+
+      var folded = args && foldedSelection(args);
+
+      if (folded)
+        return folded;
+
+      var shifted = args && shiftedFallback(args);
+
+      if (shifted) {
+        var call = Array.prototype.slice.call(arguments);
+
+        call[0] = shifted;
+
+        return original.apply(this, call);
       }
 
       return original.apply(this, arguments);
@@ -499,6 +638,8 @@ along with this program; see the file COPYING. If not, see
       return source;
 
     var list = hide(source);
+
+    hiddenFirst[space] = !!(source[0] && HIDDEN[source[0].titleId]);
 
     remember(list, space);
 
@@ -1274,6 +1415,26 @@ along with this program; see the file COPYING. If not, see
           " in module " + id);
     } catch (e) {
       log("patching the hub viewer failed: " + e);
+    }
+  });
+
+  NX.watch("findSelectedExperienceId", function (exports, id) {
+    try {
+      selectPatched = patchSelectedExperience(exports) || selectPatched;
+      log("selected experience " + (selectPatched ? "patched" : "not patched") +
+          " in module " + id);
+    } catch (e) {
+      log("patching the selected experience failed: " + e);
+    }
+  });
+
+  NX.watch("useSpaceFocus", function (exports, id) {
+    try {
+      spacePatched = patchSpaceFocus(exports) || spacePatched;
+      log("space focus " + (spacePatched ? "patched" : "not patched") +
+          " in module " + id);
+    } catch (e) {
+      log("patching the space focus failed: " + e);
     }
   });
 

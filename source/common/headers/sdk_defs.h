@@ -219,6 +219,14 @@ static_assert(sizeof(DceFlipStatus) == 72);
 #define VMSPACE_ENTRY_NAME 0x8D
 #endif
 
+struct lnc_app_param {
+  uint32_t size;
+  int32_t user_id;
+  uint32_t app_opt;
+  uint64_t crash_report;
+  uint64_t check_flag;
+};
+
 #define VMSPACE_ENTRY_START 0x20
 #define VMSPACE_ENTRY_END 0x28
 #define VMSPACE_PROT_MASK 0x7
@@ -281,6 +289,8 @@ int sceSystemServiceGetAppTitleId(int app_id, char *title_id);
 
 int sceLncUtilKillApp(uint32_t app_id);
 int sceLncUtilGetAppId(const char *title_id);
+int sceLncUtilLaunchApp(const char *title_id, const char *argv[],
+                        struct lnc_app_param *param);
 
 int sceSystemStateMgrGetCurrentState(void);
 

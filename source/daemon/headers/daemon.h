@@ -30,7 +30,7 @@ along with this program; see the file COPYING. If not, see
 #include "pkg.h"
 
 #define UPDATE_URL                                                             \
-  "https://github.com/ItsJokerZz/Testing/releases/latest/download/" NAME       \
+  "https://github.com/ItsJokerZz/nexHEN/releases/latest/download/" NAME        \
   "-" PLATFORM_NAME ".elf"
 
 struct IpcListeners {
@@ -54,6 +54,9 @@ void start_rest_watch();
 
 #ifdef __PROSPERO__
 extern std::atomic_bool shellui_restart_requested;
+
+void start_etahen_ipc();
+bool decrypt_game_selfs(const std::string &target, int &decrypted, int &failed);
 #endif
 
 bool restart_allowed(bool daemon, std::string &message);
@@ -112,6 +115,7 @@ bool set_plugin_rule(const std::string &name, const std::string &title,
                      bool enabled, std::string &message);
 void log_plugin_call(const char *action, const std::string &path, pid_t pid,
                      const PluginCall &call);
+void make_plugin_executable(const std::string &path);
 void start_early_load_watch();
 pid_t held_game_pid();
 
@@ -149,10 +153,11 @@ public:
   Downloader &operator=(const Downloader &) = delete;
 
   bool fetch(const char *url, const char *path, bool quiet = true);
-  bool fetch_text(const char *url, std::string &text);
+  bool fetch_text(const char *url, std::string &text, size_t limit = 0);
 };
 
 bool start_update(const std::string &url, std::string &message);
+void start_update_check();
 bool apply_update(const char *path, std::string &message);
 
 #ifdef __ORBIS__

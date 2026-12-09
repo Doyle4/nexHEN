@@ -49,9 +49,11 @@ Payloads, plugins and packages are found in several places, so you can keep them
 | --- | --- | --- |
 | Payloads | `/data/nexHEN/payloads`, `/data/nexHEN/plugins`, `/data/payloads`, `payloads` on each drive | PS4: `.elf`, `.bin` · PS5: `.elf`, `.self` |
 | Plugins | `/data/nexHEN/plugins`, `/data/plugins`, `plugins` on each drive | `.prx`, `.sprx`, `.elf`, `.self` |
-| Packages | `/data/nexHEN/pkgs`, `/data/pkgs`, `pkgs` on each drive | `.pkg` |
+| Packages | `/data/nexHEN/pkgs`, `/data/pkgs`, the root of each drive and `pkgs` on each drive | `.pkg` |
 
-"Each drive" means `/mnt/usb0` to `/mnt/usb7` and `/mnt/ext0` to `/mnt/ext7`. `payload.bin` and `eboot.bin` are never listed as payloads.
+"Each drive" means `/mnt/usb0` to `/mnt/usb7` and `/mnt/ext0` to `/mnt/ext7`. Each drive gets its own page in the Package Installer, listing packages from its root and its `pkgs` folder. `payload.bin` and `eboot.bin` are never listed as payloads.
+
+On PS5, payloads installed with [Payload Manager](https://github.com/itsPLK/ps5-payload-manager) are found too, in `/data/pldmgr/payloads/repo` and `/data/pldmgr/payloads/local`. They are searched after every folder above. A payload is known by its file name, so a file in an earlier folder wins over a Payload Manager copy with the same name. Loading one at startup in nexHEN is separate from Payload Manager's own autoload; turn on only one of them for each payload, or it starts twice.
 
 ## config.ini
 
@@ -149,7 +151,7 @@ Whole numbers from 0 to 255; `background.a` is the background opacity from 0 to 
 | `disc.close_player` | Close Disc Player on Load | `false` |
 | `disc.eject` | Eject Disc on Load | `false` |
 | `pkg.delete_after` | Not in the toolbox: delete packages after they install | `false` |
-| `cheats.source` | Cheat Source (PS5): `0` etaHEN, `1` GoldHEN | `0` |
+| `cheats.source` | Cheat Source: `0` etaHEN, `1` GoldHEN, `2` OnionHEN | PS4 `1`, PS5 `0` |
 | `datetime.source` | Update Source: `0` Network, `1` Fake Date | `0` |
 | `datetime.auto` | Update at Startup: `0` Off, `1` On | `0` |
 
@@ -169,6 +171,7 @@ Whole numbers from 0 to 255; `background.a` is the background opacity from 0 to 
 | --- | --- | --- |
 | `show_title_ids` | Show Title IDs on Home Screen | PS4 `true`, PS5 `false` |
 | `dev_panel` | Console Info Overlay | PS4 `true`, PS5 `false` |
+| `hide_psn_tiles` | PS4 only: Hide PSN Tiles on Home Screen | `false` |
 | `quick_menu_slot` | Not in the toolbox, PS5 only: slot of the toolbox entry in the quick menu | `0` |
 
 ### [general.shortcuts]

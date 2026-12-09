@@ -673,6 +673,8 @@ static void start_held(const process_info &game,
     if (!load)
       continue;
 
+    make_plugin_executable(path);
+
     started_plugin plugin;
 
     plugin.path = &path;
@@ -941,6 +943,8 @@ static void early_load(const process_info &game) {
   for (const std::string &path : paths) {
     if (!plugin_visible(game, path))
       continue;
+
+    make_plugin_executable(path);
 
     PluginCall call{};
 #ifdef __ORBIS__

@@ -21,7 +21,7 @@ along with this program; see the file COPYING. If not, see
 #include "log.h"
 #include "system_includes.h"
 
-#include "mono_hooks.h"
+#include "shellui_hooks.h"
 
 static void ring_log(const char *s) {
   size_t n = 0;

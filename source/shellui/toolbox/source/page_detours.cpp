@@ -28,16 +28,16 @@ along with this program; see the file COPYING. If not, see
 #include "system_includes.h"
 #include "version.h"
 
+#include "defs.h"
 #include "folders.h"
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_helpers.h"
-#include "mono_hooks.h"
-#include "mono_hooks_internal.h"
-#include "mono_utilities.h"
+#include "funcs.h"
+#include "helpers.h"
+#include "hooks_internal.h"
 #include "nav_patch.h"
 #include "overlay.h"
+#include "shellui_hooks.h"
 #include "ui.h"
+#include "utilities.h"
 
 #include <cmath>
 #include <sys/syscall.h>
@@ -173,10 +173,77 @@ void start_settings_detour(MonoObject *instance) {
   original<void (*)(MonoObject *)>(start_settings_hook)(instance);
 }
 
+unsigned ps_plus_text_hook;
+static uint32_t ps_plus_panel;
+static constexpr const char *ps_plus_caption =
+    "Payloads, plugins, cheats, packages and settings";
+
+static void
+collect_labels(MonoObject *widget,
+               std::vector<std::pair<MonoObject *, std::string>> &out,
+               int depth) {
+  for (MonoObject *child =
+           widget && depth < 8
+               ? call_method(widget, "get_FirstChildBase", 0, nullptr)
+               : nullptr;
+       child; child = call_method(child, "get_NextSiblingBase", 0, nullptr)) {
+    std::string text = get_property_value(child, "Text");
+
+    if (!text.empty())
+      out.emplace_back(child, text);
+
+    collect_labels(child, out, depth + 1);
+  }
+}
+
+MonoObject *ps_plus_panel_detour(MonoObject *plugin) {
+  MonoHookScope active;
+  MonoObject *widget =
+      original<MonoObject *(*)(MonoObject *)>(ps_plus_text_hook)(plugin);
+
+  if (ps_plus_panel)
+    mono_gchandle_free(ps_plus_panel);
+
+  ps_plus_panel = widget ? mono_gchandle_new_weakref(widget, false) : 0;
+  return widget;
+}
+
+void refresh_ps_plus_caption() {
+  MonoObject *widget =
+      ps_plus_panel ? mono_gchandle_get_target(ps_plus_panel) : nullptr;
+
+  if (!widget)
+    return;
+
+  MonoRoot root(widget);
+  std::vector<std::pair<MonoObject *, std::string>> labels;
+
+  collect_labels(widget, labels, 0);
+
+  for (auto &label : labels) {
+    if (label.second == ps_plus_caption ||
+        label.second.find(" Toolbox") != std::string::npos)
+      continue;
+
+    static bool logged;
+
+    if (!logged) {
+      logged = true;
+      hen_log(INFO, "[Toolbox] Replaced PS Plus panel text: %s",
+              label.second.c_str());
+    }
+
+    set_property_value(label.first, "Text",
+                       mono_string_new(Root_Domain, ps_plus_caption));
+  }
+}
+
 MonoString *top_menu_string_detour(MonoString *name, MonoObject *list) {
   MonoHookScope active;
 
-  if (!stopping() && Mono_to_String(name) == "msg_psplus_long")
+  const std::string key = stopping() ? std::string() : Mono_to_String(name);
+
+  if (key == "msg_psplus_long")
     return mono_string_new(Root_Domain, TOOLBOX_TITLE);
 
   return original<MonoString *(*)(MonoString *, MonoObject *)>(

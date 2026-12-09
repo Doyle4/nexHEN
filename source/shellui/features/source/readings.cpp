@@ -23,11 +23,11 @@ along with this program; see the file COPYING. If not, see
 #include "system.h"
 #include "system_includes.h"
 
-#include "mono_defs.h"
-#include "mono_funcs.h"
+#include "defs.h"
+#include "funcs.h"
 
-#include "mono_hooks.h"
-#include "mono_utilities.h"
+#include "shellui_hooks.h"
+#include "utilities.h"
 
 #include "overlay_internal.h"
 #include <time.h>
@@ -216,6 +216,9 @@ bool read_flip_count(uint64_t *out_words, size_t word_count) {
     return false;
   }
 
+  if (failing)
+    hen_log(INFO, "[FPS] The flip counter is available again");
+
   failing = false;
 
   memcpy(out_words, dce_status, word_count * sizeof(uint64_t));
@@ -268,6 +271,8 @@ float sample_fps() {
         continue;
 
       locked = i;
+      hen_log(INFO, "[FPS] Frame counter found at status word %zu (%.1f fps)",
+              i, rate);
       break;
     }
 
@@ -329,6 +334,9 @@ bool fps_reading(int app, float &fps) {
 
   if (app != last_app) {
     uint64_t discard = 0;
+
+    if (app > 0)
+      hen_log(INFO, "[FPS] Sampling the flip counter for game pid %d", app);
 
     last_app = app;
     read_flip_count(&discard, 1);

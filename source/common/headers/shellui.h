@@ -61,7 +61,9 @@ along with this program; see the file COPYING. If not, see
 #define SHELLUI_NUMBER_SHORTCUT_CHEATS 3u
 #define SHELLUI_NUMBER_DEBUG_MENU 4u
 #define SHELLUI_NUMBER_DEBUG_WARNED 7u
-#define SHELLUI_NUMBER_COUNT 8u
+#define SHELLUI_NUMBER_CHEAT_SOURCE 8u
+#define SHELLUI_NUMBER_COUNT 9u
+#define SHELLUI_CHEAT_SOURCES 3u
 #define SHELLUI_CLOCK_NETWORK 0u
 #define SHELLUI_CLOCK_FAKE 1u
 #define SHELLUI_CLOCK_FAKE_TEXT "2025/01/01"
@@ -93,6 +95,7 @@ along with this program; see the file COPYING. If not, see
 #define SHELLUI_OPTION_FPS_MIN (1ull << 35)
 #define SHELLUI_OPTION_FPS_AVERAGE (1ull << 36)
 #define SHELLUI_OPTION_UPTIME (1ull << 37)
+#define SHELLUI_OPTION_HIDE_PSN (1ull << 38)
 
 #ifdef __cplusplus
 
@@ -116,6 +119,8 @@ inline constexpr ShellUISetting shellui_settings[] = {
     {SHELLUI_OPTION_ELFLDR, "services.elfldr", "id_config_services_elfldr"},
 #ifdef __ORBIS__
     {SHELLUI_OPTION_BINSRV, "services.binsrv", "id_config_services_binsrv"},
+    {SHELLUI_OPTION_HIDE_PSN, "home_screen.hide_psn_tiles",
+     "id_config_home_screen_hide_psn_tiles"},
 #endif
     {SHELLUI_OPTION_RPCSRV, "services.rpcsrv", "id_config_services_rpcsrv"},
     {SHELLUI_OPTION_GAME, "overlay.enable", "id_config_overlay_enable"},
@@ -202,6 +207,7 @@ inline constexpr ShellUINumber shellui_numbers[] = {
     {"datetime.source", "id_config_datetime_source", SHELLUI_CLOCK_FAKE},
     {"datetime.auto", "id_config_datetime_auto", 1},
     {"debug.warned", "", 1},
+    {"cheats.source", "id_config_cheats_source", SHELLUI_CHEAT_SOURCES - 1},
 };
 
 static_assert(sizeof(shellui_numbers) / sizeof(shellui_numbers[0]) ==

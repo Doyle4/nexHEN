@@ -25,15 +25,15 @@ along with this program; see the file COPYING. If not, see
 
 #include "xml.h"
 
+#include "defs.h"
 #include "folders.h"
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_helpers.h"
-#include "mono_hooks.h"
-#include "mono_utilities.h"
+#include "funcs.h"
+#include "helpers.h"
 #include "nav_patch.h"
 #include "overlay.h"
+#include "shellui_hooks.h"
 #include "ui.h"
+#include "utilities.h"
 
 #include <cmath>
 #include <sys/syscall.h>

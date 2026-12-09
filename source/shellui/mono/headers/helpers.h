@@ -95,6 +95,7 @@ bool queue_toolbox_action(const std::string &id);
 void update_title_ids();
 void place_title_ids();
 void remove_title_ids();
+void update_psn_tiles(bool hide);
 void refresh_toolbox_shortcut();
 void release_toolbox_shortcut();
 

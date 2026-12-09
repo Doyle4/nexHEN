@@ -285,7 +285,6 @@ const Range ranges[] = {
     {"overlay.color.background.a", 0, 100},
     {"overlay.color.", 0, 255},
     {"fan.target", (int)FAN_TARGET_MIN, (int)FAN_TARGET_MAX},
-    {"cheats.source", 0, 1},
 };
 
 Range range_for(const std::string &key) {

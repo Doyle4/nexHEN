@@ -23,11 +23,11 @@ along with this program; see the file COPYING. If not, see
 #include "system_includes.h"
 #include "version.h"
 
-#include "mono_defs.h"
-#include "mono_funcs.h"
+#include "defs.h"
+#include "funcs.h"
 
-#include "mono_utilities.h"
 #include "overlay.h"
+#include "utilities.h"
 
 #include <time.h>
 

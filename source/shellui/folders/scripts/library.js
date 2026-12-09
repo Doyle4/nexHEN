@@ -72,6 +72,8 @@ along with this program; see the file COPYING. If not, see
   };
   var BLANK_LABEL = "msgid_sf_installed";
   var PLAY_LABELS = {"Play Game": true, Play: true, Start: true};
+  var PLAY_KEYS = {msgid_play_game: true, msgid_play_game_cta: true};
+  var TAB_LIST_NAME = "hubSDKtabList";
   var FOLDER_ROW = "NEXF";
   var VIEW_LIFE = 1000;
   var SEARCH_POLL = 500;
@@ -203,6 +205,57 @@ along with this program; see the file COPYING. If not, see
     var folder = folders[index];
 
     return !!folder && folder.titles.indexOf(runningTitle) !== -1;
+  }
+
+  function folderLink(titleId) {
+    var match = FOLDER_ID.exec(titleId);
+    var folder = match && folders[parseInt(match[1], 10) - 1];
+
+    if (!folder)
+      return "";
+
+    return HUB_BASE + space + "&nexhenFolder=" +
+           encodeURIComponent(folder.name) + "&nexhenTitles=" +
+           folder.titles.join(",");
+  }
+
+  function relabeled(props, label) {
+    var out = NX.copy(props);
+
+    out.label = label;
+
+    if (NX.has(props, "title"))
+      out.title = label;
+
+    if (NX.has(props, "titleForMenu"))
+      out.titleForMenu = label;
+
+    return out;
+  }
+
+  function folderButton(props) {
+    if (!props || (props.testID !== "play-play-button" &&
+                   props.id !== "play-play-button") ||
+        !props.actionData || !props.actionData.params ||
+        typeof props.actionData.params.url !== "string")
+      return null;
+
+    var titleId = props.actionData.params.url.replace(/^.*[?&]id=/, "")
+                      .replace(/&.*$/, "");
+    var link = folderLink(titleId);
+
+    if (!link)
+      return null;
+
+    var out = relabeled(props, "Open");
+
+    out.actionData = NX.copy(props.actionData);
+    out.actionData.params = NX.copy(props.actionData.params);
+    out.actionData.params.url = link;
+    once("open|" + titleId,
+         "play button for folder " + titleId + " now opens " + link);
+
+    return out;
   }
 
   function decode(text) {
@@ -463,6 +516,7 @@ along with this program; see the file COPYING. If not, see
         for (var i = 0; i < out.length; i++)
           if (typeof out[i].titleId === "string" &&
               TITLE_ID.test(out[i].titleId) &&
+              !FOLDER_ID.test(out[i].titleId) &&
               typeof out[i].deeplinkUri === "string") {
             out[i] = NX.copy(out[i]);
             out[i].deeplinkUri = LAUNCH_URI + out[i].titleId;
@@ -1212,6 +1266,27 @@ along with this program; see the file COPYING. If not, see
 
   var tabBarSeen = false;
   var tabBarOpacity = null;
+  function tabListProp(props) {
+    var keys = NX.names(props);
+
+    for (var i = 0; i < keys.length; i++) {
+      var value = props[keys[i]];
+
+      if (typeof value !== "string")
+        continue;
+
+      if (value === TAB_LIST_NAME)
+        return keys[i];
+
+      if (value.toLowerCase().indexOf("tablist") !== -1)
+        once("tab-list-seen|" + keys[i] + "=" + value,
+             "tab list element " + keys[i] + "=" + value + ", props " +
+                 keys.join(","));
+    }
+
+    return "";
+  }
+
   function hiddenTabBar(props) {
     var next = NX.copy(props);
     var shown = props.tabListOpacity;
@@ -1263,6 +1338,28 @@ along with this program; see the file COPYING. If not, see
           } else if (optionsOpenFor === menuTitle && !optionsClosedAt) {
             optionsClosedAt = Date.now();
           }
+
+          if (props.open && typeof props.onClose === "function" &&
+              !props.onClose.nexhen) {
+            var onClose = props.onClose;
+            var tracked = NX.copy(props);
+            var menuCloseArgs = Array.prototype.slice.call(arguments);
+
+            if (!onClose.nexhenClose) {
+              onClose.nexhenClose = function () {
+                if (optionsOpenFor && !optionsClosedAt)
+                  optionsClosedAt = Date.now();
+
+                return onClose.apply(this, arguments);
+              };
+              onClose.nexhenClose.nexhen = true;
+            }
+
+            tracked.onClose = onClose.nexhenClose;
+            menuCloseArgs[1] = tracked;
+
+            return create.apply(this, menuCloseArgs);
+          }
         }
       }
 
@@ -1273,25 +1370,25 @@ along with this program; see the file COPYING. If not, see
         var playTitle = props.actionData.params.url.replace(/^.*[?&]id=/, "")
                             .replace(/&.*$/, "");
 
+        var opener = folderButton(props);
+
+        if (opener) {
+          var openArgs = Array.prototype.slice.call(arguments);
+
+          openArgs[1] = opener;
+
+          return create.apply(this, openArgs);
+        }
+
         if (TITLE_ID.test(playTitle)) {
           selectedTitleId = playTitle;
           once("play|" + playTitle, "play button for " + playTitle);
 
           if (playTitle === g.__nexhenRunningTitle) {
-            var relabeled = NX.copy(props);
             var label = g.__nexhenRunningMedia ? "Close Media" : "Close Game";
-
-            relabeled.label = label;
-
-            if (NX.has(props, "title"))
-              relabeled.title = label;
-
-            if (NX.has(props, "titleForMenu"))
-              relabeled.titleForMenu = label;
-
             var relabeledArgs = Array.prototype.slice.call(arguments);
 
-            relabeledArgs[1] = relabeled;
+            relabeledArgs[1] = relabeled(props, label);
             once("relabel|" + playTitle, "play button for " + playTitle +
                                              " now reads " + label);
 
@@ -1441,7 +1538,8 @@ along with this program; see the file COPYING. If not, see
              "text asked in a folder: " + key + " = " + NX.show(text, 60));
       }
 
-      if (PLAY_LABELS[text] && (space === "game" || space === "media")) {
+      if ((PLAY_LABELS[text] || PLAY_KEYS[key]) &&
+          (space === "game" || space === "media")) {
         if (selectionIsRunning(g.__nexhenRunningTitle))
           return g.__nexhenRunningMedia ? "Close Media" : "Close Game";
       }
@@ -1887,6 +1985,7 @@ along with this program; see the file COPYING. If not, see
         typeof data.tileDeeplinkUri !== "string" ||
         data.tileDeeplinkUri.indexOf(STORE_HUB) !== 0 ||
         typeof data.titleId !== "string" || !TITLE_ID.test(data.titleId) ||
+        FOLDER_ID.test(data.titleId) ||
         data.isInMediaSpace || data.isInstalled === false ||
         data.isExtHDDDisconnectedTitle || data.numTitles > 1)
       return data;
@@ -1932,8 +2031,19 @@ along with this program; see the file COPYING. If not, see
     if (props.testID === "hubsdk-TabViewPS")
       next = hiddenTabBar(next || props);
 
+    var tabListKey = props.testID === "hubsdk-TabViewPS" ? "" : tabListProp(props);
+
+    if (tabListKey && props.focusable !== false) {
+      next = NX.copy(next || props);
+      next.focusable = false;
+      once("tab-list-focus|" + tabListKey,
+           "tab list made unfocusable through " + tabListKey + ", props " +
+               NX.names(props).join(","));
+    }
+
     next = untaggedHeader(next || props) || next;
     next = withoutGameLists(next || props) || next;
+    next = folderButton(next || props) || next;
 
     if (typeof props.onSortChange === "function" && props.sortOptions &&
         typeof props.sortOptions.length === "number") {

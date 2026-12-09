@@ -65,12 +65,15 @@ struct cheat_file {
 static const struct {
   const char *name;
   const char *repo;
+  const char *folder;
 } cheat_repos[] = {
-#ifdef __PROSPERO__
-    {"etaHEN", "etaHEN/PS5_Cheats"},
-#endif
-    {"GoldHEN", "GoldHEN/GoldHEN_Cheat_Repository"},
+    {"etaHEN", "etaHEN/PS5_Cheats", ""},
+    {"GoldHEN", "GoldHEN/GoldHEN_Cheat_Repository", ""},
+    {"OnionHEN", "TeeKay87/HEN-Cheats-Collection", "cheats/"},
 };
+
+static_assert(std::size(cheat_repos) == SHELLUI_CHEAT_SOURCES,
+              "Cheat sources must match the toolbox list");
 
 static const struct {
   const char *index;
@@ -418,6 +421,14 @@ static bool matches_title(const std::string &name, const std::string &tid) {
   return !tid.empty() && name.starts_with(tid);
 }
 
+static bool console_cheat(const std::string &name) {
+#ifdef __ORBIS__
+  return !name.starts_with("PPSA");
+#else
+  return !name.empty();
+#endif
+}
+
 static std::vector<int> version_parts(const std::string &text) {
   std::vector<int> parts;
   int value = -1;
@@ -556,6 +567,10 @@ static bool usable_executable(const std::string &name, const std::string &tid,
          strcasecmp(made_for.c_str(), running.c_str()) == 0;
 }
 
+static constexpr const char *cheat_folders[] = {
+    CHEATS_DIRECTORY, "/data/GoldHEN/cheats/", "/data/GoldHEN/cheats/json/",
+    "/data/GoldHEN/cheats/shn/", "/data/GoldHEN/cheats/mc4/"};
+
 int reload_cheats() {
   std::lock_guard<std::mutex> guard(cheat_lock);
 
@@ -568,10 +583,21 @@ int reload_cheats() {
   if (loaded_tid.empty())
     return 0;
 
-  std::vector<std::string> names;
+  std::map<std::string, std::string> paths;
 
-  if (!list_dir(CHEATS_DIRECTORY, names)) {
-    hen_log(WARN, "[Cheats] No cheats directory at %s", CHEATS_DIRECTORY);
+  for (const char *folder : cheat_folders) {
+    std::vector<std::string> listed;
+
+    if (!list_dir(folder, listed))
+      continue;
+
+    for (const std::string &name : listed)
+      paths.emplace(name, std::string(folder) + name);
+  }
+
+  if (paths.empty()) {
+    hen_log(WARN, "[Cheats] No cheat files in %s or /data/GoldHEN/cheats",
+            CHEATS_DIRECTORY);
     return 0;
   }
 
@@ -582,7 +608,7 @@ int reload_cheats() {
   unsigned other_executables = 0;
   unsigned used = 0;
 
-  for (const std::string &name : names) {
+  for (const auto &[name, path] : paths) {
     if (!matches_title(name, loaded_tid))
       continue;
 
@@ -604,7 +630,7 @@ int reload_cheats() {
   std::vector<candidate> usable;
 
   for (const std::string &name : files) {
-    std::string text = read_text_file(std::string(CHEATS_DIRECTORY) + name);
+    std::string text = read_text_file(paths[name]);
 
     if (text.empty()) {
       hen_log(WARN, "[Cheats] %s is empty or unreadable", name.c_str());
@@ -1143,7 +1169,7 @@ static int fetch_from(const std::string &raw, const std::string &tid,
       while (!name.empty() && (name.back() == '\r' || name.back() == ' '))
         name.pop_back();
 
-      if (name.empty() || name.find('/') != std::string::npos)
+      if (!console_cheat(name) || name.find('/') != std::string::npos)
         continue;
 
       if (everything
@@ -1167,11 +1193,12 @@ static int fetch_from(const std::string &raw, const std::string &tid,
   return reached ? taken : -1;
 }
 
-static int fetch_cheats(const char *repo, const std::string &tid,
-                        bool everything) {
+static int fetch_cheats(const char *repo, const char *folder,
+                        const std::string &tid, bool everything) {
   const std::string hosts[] = {
-      std::string("https://raw.githubusercontent.com/") + repo + "/HEAD/",
-      std::string("https://cdn.jsdelivr.net/gh/") + repo + "@HEAD/",
+      std::string("https://raw.githubusercontent.com/") + repo + "/HEAD/" +
+          folder,
+      std::string("https://cdn.jsdelivr.net/gh/") + repo + "@HEAD/" + folder,
   };
 
   for (const std::string &host : hosts) {
@@ -1206,7 +1233,8 @@ static void *cheat_download_thread(void *) {
 
   mkdir(HEN_DIRECTORY "cheats", 0777);
 
-  int taken = fetch_cheats(cheat_repos[source].repo, tid, everything);
+  int taken = fetch_cheats(cheat_repos[source].repo, cheat_repos[source].folder,
+                           tid, everything);
 
   if (taken > 0) {
     int usable = reload_cheats();
@@ -1235,10 +1263,6 @@ static void *cheat_download_thread(void *) {
 }
 
 bool download_cheats(int source, const std::string &title_id, bool everything) {
-#ifdef __ORBIS__
-  source = 0;
-#endif
-
   if (source < 0 || source >= (int)std::size(cheat_repos))
     return false;
 

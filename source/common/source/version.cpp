@@ -18,22 +18,21 @@ along with this program; see the file COPYING. If not, see
 
 #include "version.h"
 
-#define PS4_VERSION "v1.00"
-#define PS4_BUILD "902"
+#define VERSION_NAME "v1.05"
 
-#define PS5_VERSION "v1.00"
-#define PS5_BUILD "902"
+#define PS4_BUILD "62"
+#define PS5_BUILD "29"
+
+const char version_name[] = VERSION_NAME;
 
 #ifdef __ORBIS__
 
-const char version_name[] = PS4_VERSION;
 const char build_number[] = PS4_BUILD;
 
 #endif
 
 #ifdef __PROSPERO__
 
-const char version_name[] = PS5_VERSION;
 const char build_number[] = PS5_BUILD;
 
 #endif

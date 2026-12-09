@@ -22,11 +22,11 @@ along with this program; see the file COPYING. If not, see
 #include "system_includes.h"
 #include "xml.h"
 
+#include "defs.h"
 #include "folders.h"
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_helpers.h"
-#include "mono_hooks.h"
+#include "funcs.h"
+#include "helpers.h"
+#include "shellui_hooks.h"
 #include "toolbox_internal.h"
 
 #ifdef __PROSPERO__
@@ -176,9 +176,6 @@ void append_item(XMLDocument &doc, XMLElement *list, const ToolboxItem &item,
 #ifdef __PROSPERO__
   if (!strcmp(item.type, "toggle_switch"))
     element->SetAttribute("value", "0");
-
-  if (!strcmp(item.id, "id_selected_cheats_repo"))
-    element->SetAttribute("value", config_integer("cheats.source", 0));
 #endif
 
   append_about_page(doc, element, item.id);
@@ -243,6 +240,31 @@ void append_page(XMLDocument &doc, XMLElement *list, const char *page) {
 
 #ifdef __ORBIS__
 
+static unsigned drop_rows(XMLElement *parent,
+                          const std::vector<const char *> &rows) {
+  unsigned dropped = 0;
+
+  for (XMLElement *row = parent->FirstChildElement(); row;) {
+    XMLElement *next = row->NextSiblingElement();
+    const char *id = row->Attribute("id");
+    bool drop = false;
+
+    for (const char *hidden : rows)
+      drop = drop || (id && !strcmp(id, hidden));
+
+    if (drop) {
+      parent->DeleteChild(row);
+      dropped++;
+    } else {
+      dropped += drop_rows(row, rows);
+    }
+
+    row = next;
+  }
+
+  return dropped;
+}
+
 std::string settings_root_xml(const std::string &stock) {
   XMLDocument doc;
 
@@ -256,6 +278,9 @@ std::string settings_root_xml(const std::string &stock) {
     return {};
 
   XMLElement *debug = nullptr;
+
+  if (shellui_options() & SHELLUI_OPTION_HIDE_PSN)
+    drop_rows(list, {"update"});
 
   for (XMLElement *row = list->FirstChildElement(); row;
        row = row->NextSiblingElement()) {

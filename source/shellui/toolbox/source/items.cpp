@@ -21,10 +21,10 @@ along with this program; see the file COPYING. If not, see
 #include "shellui.h"
 #include "system_includes.h"
 
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_helpers.h"
-#include "mono_hooks.h"
+#include "defs.h"
+#include "funcs.h"
+#include "helpers.h"
+#include "shellui_hooks.h"
 #include "toolbox_internal.h"
 
 bool toolbox_root_row(const std::string &id) {

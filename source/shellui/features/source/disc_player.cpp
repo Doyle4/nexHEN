@@ -20,11 +20,11 @@ along with this program; see the file COPYING. If not, see
 #include "log.h"
 #include "system_includes.h"
 
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_helpers.h"
-#include "mono_utilities.h"
+#include "defs.h"
+#include "funcs.h"
+#include "helpers.h"
 #include "overlay.h"
+#include "utilities.h"
 
 extern "C" {
 __attribute__((weak)) int sceLncUtilGetAppId(const char *title_id);

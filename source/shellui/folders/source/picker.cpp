@@ -20,9 +20,9 @@ along with this program; see the file COPYING. If not, see
 #include "system_includes.h"
 #include "xml.h"
 
+#include "defs.h"
 #include "folders.h"
-#include "mono_defs.h"
-#include "mono_funcs.h"
+#include "funcs.h"
 #include "toolbox_internal.h"
 
 #ifdef __PROSPERO__

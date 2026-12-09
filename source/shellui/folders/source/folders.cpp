@@ -25,13 +25,13 @@ along with this program; see the file COPYING. If not, see
 #include "system.h"
 #include "system_includes.h"
 
+#include "defs.h"
 #include "folders.h"
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_hooks.h"
-#include "mono_utilities.h"
+#include "funcs.h"
 #include "nav_patch.h"
 #include "process.h"
+#include "shellui_hooks.h"
+#include "utilities.h"
 
 #include <atomic>
 #include <chrono>
@@ -85,6 +85,7 @@ bool menu_active = false;
 std::chrono::steady_clock::time_point menu_until;
 int rename_index = -1;
 std::chrono::steady_clock::time_point rename_time;
+std::string new_folder_title;
 std::string pick_title;
 std::chrono::steady_clock::time_point pick_time;
 bool go_home = false;
@@ -383,6 +384,53 @@ void rename_folder(size_t index, const std::string &text) {
   folders_changed();
 }
 
+std::string pending_folder_title() {
+  std::lock_guard<std::mutex> guard(folders_lock);
+
+  return new_folder_title;
+}
+
+void create_new_folder(const std::string &text) {
+  std::lock_guard<std::mutex> guard(folders_lock);
+  std::string title = new_folder_title;
+
+  new_folder_title.clear();
+
+  if (title.empty())
+    return;
+
+  std::vector<Folder> folders = load_folders();
+  std::string name = clean_folder_name(text);
+
+  remove_title(folders, title);
+
+  for (const Folder &folder : folders)
+    if (folder.name == name) {
+      hen_log(WARN, "[Folders] %s is already a folder, using a free name",
+              name.c_str());
+      name.clear();
+    }
+
+  if (name.empty())
+    name = next_name(folders);
+
+  if (folders.size() >= kMaxFolders) {
+    hen_log(WARN, "[Folders] No room for a new folder for %s", title.c_str());
+    return;
+  }
+
+  folders.push_back({name, {title}});
+
+  if (!save_folders(folders)) {
+    hen_log(ERROR, "[Folders] Could not write %s", HOME_FOLDERS_FILE);
+    return;
+  }
+
+  hen_log(INFO, "[Folders] %s added to new folder %s", title.c_str(),
+          name.c_str());
+  folders_changed();
+}
+
 MonoClass *ime_class(const char *name) {
   static MonoImage *image = nullptr;
 
@@ -647,17 +695,34 @@ void run_keyboard_request() {
   }
 
   if (keyboard_delay > 0) {
+    if (keyboard_delay == kNewFolderKeyboardFrames)
+      hen_log(INFO, "[Folders] [KbdDebug] Request seen, waiting %d frame(s)",
+              keyboard_delay);
+
     keyboard_delay--;
     return;
   }
 
   if (settings_page_open() && keyboard_waited < kKeyboardWaitFrames) {
+    if (!keyboard_waited)
+      hen_log(INFO,
+              "[Folders] [KbdDebug] Settings page still open, waiting "
+              "up to %d frame(s)",
+              kKeyboardWaitFrames);
+
     keyboard_waited++;
     keyboard_settle = 0;
     return;
   }
 
   if (keyboard_settle < kKeyboardSettleFrames) {
+    if (!keyboard_settle)
+      hen_log(INFO,
+              "[Folders] [KbdDebug] Settling %d frame(s), waited %d, settings "
+              "page %s",
+              kKeyboardSettleFrames, keyboard_waited,
+              settings_page_open() ? "open" : "closed");
+
     keyboard_settle++;
     return;
   }
@@ -669,10 +734,48 @@ void run_keyboard_request() {
 
   int index = folder_rename_index();
   std::vector<std::string> names = folder_names();
+  std::string creating = pending_folder_title();
+  std::string initial;
 
-  if (index >= 0 && (size_t)index < names.size() &&
-      !open_keyboard(names[index]))
-    close_keyboard();
+  hen_log(INFO,
+          "[Folders] [KbdDebug] Opening for folder %d of %lu (title \"%s\")",
+          creating.empty() ? index : -1, (unsigned long)names.size(),
+          keyboard_title.c_str());
+
+  if (!creating.empty()) {
+    std::lock_guard<std::mutex> guard(folders_lock);
+    initial = next_name(load_folders());
+  } else if (index >= 0 && (size_t)index < names.size()) {
+    initial = names[index];
+  } else {
+    hen_log(WARN, "[Folders] [KbdDebug] No folder to name, the rename window "
+                  "ran out or the index is stale");
+    return;
+  }
+
+  if (open_keyboard(initial))
+    return;
+
+  close_keyboard();
+
+  if (keyboard_retries >= kKeyboardRetries) {
+    if (!creating.empty())
+      create_new_folder("");
+
+    return;
+  }
+
+  keyboard_retries++;
+  keyboard_request = true;
+  keyboard_delay = kNewFolderKeyboardFrames;
+
+  {
+    std::lock_guard<std::mutex> guard(folders_lock);
+    rename_time = std::chrono::steady_clock::now();
+  }
+
+  hen_log(WARN, "[Folders] The keyboard did not open, trying again (%d of %d)",
+          keyboard_retries, kKeyboardRetries);
 }
 
 void run_keyboard_events() {
@@ -696,6 +799,9 @@ void run_keyboard_events() {
 
     if (!next_keyboard_event(queue, id, text, has_text))
       break;
+
+    hen_log(INFO, "[Folders] [KbdDebug] Event %u%s%s", id,
+            has_text ? ", text " : "", has_text ? text.c_str() : "");
 
     switch (id) {
     case kImeConfirmPreedit:
@@ -745,11 +851,12 @@ void run_keyboard_events() {
   }
 
   int index = folder_rename_index();
+  bool creating = !pending_folder_title().empty();
 
   close_keyboard();
 
   if (!accepted) {
-    bool taken = closed_by != kImePressClose && index >= 0 &&
+    bool taken = closed_by != kImePressClose && (index >= 0 || creating) &&
                  keyboard_retries < kKeyboardRetries &&
                  std::chrono::steady_clock::now() - keyboard_opened <=
                      kKeyboardTakenWindow;
@@ -772,13 +879,19 @@ void run_keyboard_events() {
 
     hen_log(WARN, "[Folders] Keyboard closed without a new name (event %u)",
             closed_by);
+
+    if (creating)
+      create_new_folder("");
+
     return;
   }
 
   hen_log(INFO, "[Folders] Keyboard returned %s for folder %d", result.c_str(),
           index);
 
-  if (index >= 0)
+  if (creating)
+    create_new_folder(result);
+  else if (index >= 0)
     rename_folder(index, result);
 }
 
@@ -901,6 +1014,7 @@ FolderUri handle_folder_uri(const std::string &uri) {
 
     rename_index = index;
     rename_time = std::chrono::steady_clock::now();
+    new_folder_title.clear();
     keyboard_request = true;
     keyboard_retries = 0;
     keyboard_delay = 0;
@@ -1190,22 +1304,19 @@ void pick_new_folder() {
     return;
   }
 
-  handle_folder_uri(std::string(kUriPrefix) + "New&titleid=" + title);
-
   std::lock_guard<std::mutex> guard(folders_lock);
-  int index = folder_of(load_folders(), title);
 
-  hen_log(INFO, "[Folders] New folder for %s is at %d", title.c_str(), index);
+  hen_log(INFO, "[Folders] New folder for %s waits for its name",
+          title.c_str());
 
-  if (index >= 0) {
-    rename_index = index;
-    rename_time = std::chrono::steady_clock::now();
-    keyboard_request = true;
-    keyboard_retries = 0;
-    keyboard_delay = kNewFolderKeyboardFrames;
-    keyboard_title = "Folder Name";
-    keyboard_search = false;
-  }
+  new_folder_title = title;
+  rename_index = -1;
+  rename_time = std::chrono::steady_clock::now();
+  keyboard_request = true;
+  keyboard_retries = 0;
+  keyboard_delay = kNewFolderKeyboardFrames;
+  keyboard_title = "Folder Name";
+  keyboard_search = false;
 
   close_pages = 1;
   close_wait = 0;

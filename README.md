@@ -95,7 +95,7 @@ nexHEN speaks the same language as the HENs you already use, so your tools keep 
 - **PS5**: apps that send packages to etaHEN's installer on port 9090 send them to nexHEN unchanged. **PS4**: the installer is on 12800, and the BIN loader on 9090 as with GoldHEN.
 - The Discord RPC server uses etaHEN's protocol, so the same PC client works, now for PS4 games too.
 - `plugins.ini` keeps the familiar `[DEFAULT]`, title ID and `?autoload` layout, and GoldHEN-style plugins get their `plugin_load` and `plugin_unload` calls.
-- Cheats come from etaHEN's and GoldHEN's cheat repositories.
+- Cheats come from your pick of etaHEN's, GoldHEN's or OnionHEN's cheat repositories.
 
 ## Features
 
@@ -106,7 +106,10 @@ Everything works on both consoles unless it is marked **PS4** or **PS5**.
 - Native pages in the system Settings and the quick menu, reachable from anywhere with a controller shortcut.
 - Close the running app, reload ShellUI or restart nexHEN without rebooting.
 - The console's own Debug Settings and Debug Menu.
-- Built-in updater.
+- Built-in updater. It checks for a new release once per boot and lets you know when one is out, ready to download from the toolbox.
+
+> [!NOTE]
+> Before v1.05 the updater downloaded from a testing repository instead of the official nexHEN releases. This is fixed in v1.05, and the testing repository is kept up to date until 2027 so older versions can still update.
 
 ### Home screen and library
 

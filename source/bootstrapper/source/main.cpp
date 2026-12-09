@@ -586,7 +586,7 @@ DECLARE_ASSET(kstuff_ng_elf)
 DECLARE_ASSET(icons_pack)
 
 static int acquire_bootstrap_lock() {
-  const int fd = open(HEN_TMP "bootstrap.lock", O_CREAT | O_RDWR, 0666);
+  const int fd = open(SYS_TMP "bootstrap.lock", O_CREAT | O_RDWR, 0666);
 
   if (fd < 0)
     return -1;
@@ -621,7 +621,7 @@ static bool remount_fs(const char *dev, const char *path) {
                 MNT_UPDATE) == 0;
 }
 
-#define LOADER_PID_FILE HEN_TMP "loader.pid"
+#define LOADER_PID_FILE SYS_TMP "loader.pid"
 
 struct service_image {
   uint8_t *start;
@@ -1003,7 +1003,7 @@ int main() {
     return 1;
   }
 
-  if (!path_exists(HEN_TMP "kstuff_done")) {
+  if (!path_exists(SYS_TMP "kstuff_done")) {
     bool handled = true;
 
     if (!kernel_patched() && find_proc_by_name("kstuff.elf") <= 0) {
@@ -1013,7 +1013,7 @@ int main() {
     }
 
     if (handled)
-      touch_file(HEN_TMP "kstuff_done");
+      touch_file(SYS_TMP "kstuff_done");
     else
       hen_log(ERROR,
               "[Boot] kstuff-ng did not start; the next load tries again");

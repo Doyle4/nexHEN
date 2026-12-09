@@ -61,7 +61,7 @@ static bool external_drive(const std::string &path) {
 
 #ifdef __ORBIS__
 
-static constexpr const char *mount_journal = HEN_TMP "nexhen-mounts.json";
+static constexpr const char *mount_journal = SYS_TMP "nexhen-mounts.json";
 static std::mutex mount_mutex;
 static bool external_settled = false;
 
@@ -354,7 +354,7 @@ bool drives_settled() {
 
 #ifdef __PROSPERO__
 
-static bool mount_nullfs(const char *src, const char *dst) {
+bool mount_nullfs(const char *src, const char *dst) {
   iovec iov[] = {BUILD_IOVEC("fstype"), BUILD_IOVEC("nullfs"),
                  BUILD_IOVEC("from"),   BUILD_IOVEC(src),
                  BUILD_IOVEC("fspath"), BUILD_IOVEC(dst)};
@@ -373,7 +373,7 @@ static std::vector<std::string> sandbox_mount_sources() {
   return sources;
 }
 
-static constexpr const char *owned_mounts_file = HEN_TMP "sandbox_mounts.txt";
+static constexpr const char *owned_mounts_file = SYS_TMP "sandbox_mounts.txt";
 static constexpr const char *drive_folder = "mnt/";
 static std::mutex owned_mutex;
 static std::vector<std::string> owned_targets;

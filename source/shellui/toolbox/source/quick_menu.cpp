@@ -21,12 +21,13 @@ along with this program; see the file COPYING. If not, see
 #include "log.h"
 #include "system_includes.h"
 
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_helpers.h"
-#include "mono_hooks.h"
-#include "mono_utilities.h"
+#include "defs.h"
+#include "funcs.h"
+#include "helpers.h"
+#include "hooks_internal.h"
+#include "shellui_hooks.h"
 #include "ui.h"
+#include "utilities.h"
 
 #include <cmath>
 
@@ -97,6 +98,8 @@ static MonoObject *quick_menu_list_detour(MonoObject *instance) {
 
   if (stopping() || !list.get())
     return list.get();
+
+  drop_psn_menu_items(list.get());
 
   auto *klass = mono_object_get_class(list.get());
   int count = Get_Property<int>(klass, list.get(), "Count");

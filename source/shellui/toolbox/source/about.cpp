@@ -21,8 +21,8 @@ along with this program; see the file COPYING. If not, see
 #include "version.h"
 #include "xml.h"
 
-#include "mono_defs.h"
-#include "mono_funcs.h"
+#include "defs.h"
+#include "funcs.h"
 #include "toolbox_internal.h"
 
 namespace {

@@ -28,16 +28,16 @@ along with this program; see the file COPYING. If not, see
 #include "system_includes.h"
 #include "version.h"
 
+#include "defs.h"
 #include "folders.h"
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_helpers.h"
-#include "mono_hooks.h"
-#include "mono_hooks_internal.h"
-#include "mono_utilities.h"
+#include "funcs.h"
+#include "helpers.h"
+#include "hooks_internal.h"
 #include "nav_patch.h"
 #include "overlay.h"
+#include "shellui_hooks.h"
 #include "ui.h"
+#include "utilities.h"
 
 #include <cmath>
 #include <sys/syscall.h>
@@ -55,6 +55,7 @@ void on_render_detour(MonoObject *instance) {
   if (__atomic_load_n(&api->ui_stop, __ATOMIC_ACQUIRE)) {
     if (!api->ui_clean) {
       remove_title_ids();
+      update_psn_tiles(false);
       release_toolbox_shortcut();
       refresh_quick_menu(true);
       remove_info_panel();
@@ -102,6 +103,7 @@ void on_render_detour(MonoObject *instance) {
     unsigned options = shellui_options();
 
     update_info_panel(options & SHELLUI_OPTION_OVERLAY);
+    refresh_ps_plus_caption();
 
     if ((frames++ % 15) == 0) {
       sync_debug_gates();
@@ -114,6 +116,8 @@ void on_render_detour(MonoObject *instance) {
         update_title_ids();
       else
         remove_title_ids();
+
+      update_psn_tiles(shellui_options() & SHELLUI_OPTION_HIDE_PSN);
     } else {
       if (game_overlay_settling())
         update_game_overlay();

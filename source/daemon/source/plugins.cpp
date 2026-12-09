@@ -297,6 +297,24 @@ bool settle_game(const process_info &game) {
 
 }
 
+void make_plugin_executable(const std::string &path) {
+  struct stat info;
+
+  if (stat(path.c_str(), &info) || !S_ISREG(info.st_mode) ||
+      (info.st_mode & 0111) == 0111)
+    return;
+
+  if (chmod(path.c_str(), (info.st_mode & 07777) | 0111))
+    hen_log(WARN,
+            "[Plugins] %s has mode %04o and cannot be made executable: %s",
+            path.c_str(), (unsigned)(info.st_mode & 07777), strerror(errno));
+  else
+    hen_log(INFO,
+            "[Plugins] %s had mode %04o; added the execute bits the "
+            "system needs to load it",
+            path.c_str(), (unsigned)(info.st_mode & 07777));
+}
+
 static std::string plugin_header_text(const std::string &path) {
   MappedFile image(path, 0);
 
@@ -361,6 +379,8 @@ static bool switch_game_plugin(const process_info &process,
       message = "1";
       return true;
     }
+
+    make_plugin_executable(path);
 
     const std::string inside = sandbox_view(path);
     const PluginCall call =

@@ -28,16 +28,16 @@ along with this program; see the file COPYING. If not, see
 #include "system_includes.h"
 #include "version.h"
 
+#include "defs.h"
 #include "folders.h"
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_helpers.h"
-#include "mono_hooks.h"
-#include "mono_hooks_internal.h"
-#include "mono_utilities.h"
+#include "funcs.h"
+#include "helpers.h"
+#include "hooks_internal.h"
 #include "nav_patch.h"
 #include "overlay.h"
+#include "shellui_hooks.h"
 #include "ui.h"
+#include "utilities.h"
 
 #include <cmath>
 #include <sys/syscall.h>
@@ -108,23 +108,22 @@ uint64_t option_quit_detour(MonoObject *factory, MonoString *title) {
 
 uint64_t option_build_detour(MonoObject *factory) {
   MonoHookScope active;
+  const bool ours =
+      !stopping() && factory && option_add && factory != option_cheats_owner;
+  const std::string id =
+      ours ? get_property_value(factory, "TitleId") : std::string();
+  MonoRoot title(game_title(id)
+                     ? (MonoObject *)mono_string_new(Root_Domain, id.c_str())
+                     : nullptr);
 
-  if (!stopping() && factory && option_add) {
-    if (factory != option_cheats_owner) {
-      const std::string id = get_property_value(factory, "TitleId");
-      MonoRoot title(game_title(id) ? (MonoObject *)mono_string_new(Root_Domain,
-                                                                    id.c_str())
-                                    : nullptr);
-
-      if (title.get()) {
-        add_cheats_option(factory, (MonoString *)title.get());
-        add_delete_update_option(factory, (MonoString *)title.get(), id);
-      }
-    }
-  }
+  if (title.get())
+    add_cheats_option(factory, (MonoString *)title.get());
 
   uint64_t result =
       original<uint64_t (*)(MonoObject *)>(option_build_hook)(factory);
+
+  if (title.get() && !stopping())
+    add_delete_update_option(factory, (MonoString *)title.get(), id);
 
   option_cheats_owner = nullptr;
 

@@ -21,11 +21,11 @@ along with this program; see the file COPYING. If not, see
 #include "system.h"
 #include "system_includes.h"
 
-#include "mono_defs.h"
-#include "mono_funcs.h"
+#include "defs.h"
+#include "funcs.h"
 
-#include "mono_hooks.h"
-#include "mono_utilities.h"
+#include "shellui_hooks.h"
+#include "utilities.h"
 
 namespace {
 MonoClass *family_class(const char *name, const char **family = nullptr) {

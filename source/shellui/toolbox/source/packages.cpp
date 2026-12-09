@@ -25,9 +25,9 @@ along with this program; see the file COPYING. If not, see
 
 #include <filesystem>
 
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_helpers.h"
+#include "defs.h"
+#include "funcs.h"
+#include "helpers.h"
 #include "overlay.h"
 #include "toolbox_internal.h"
 
@@ -271,8 +271,7 @@ std::vector<PackageSource> package_sources() {
       sources.push_back({name,
                          (*family == 'u' ? "USB " : "Extended Storage ") +
                              std::to_string(index),
-                         "/mnt/" + name + "/pkgs",
-                         *family == 'u' ? "usb" : "drive"});
+                         "/mnt/" + name, *family == 'u' ? "usb" : "drive"});
     }
 
   return sources;

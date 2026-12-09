@@ -28,16 +28,16 @@ along with this program; see the file COPYING. If not, see
 #include "system_includes.h"
 #include "version.h"
 
+#include "defs.h"
 #include "folders.h"
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_helpers.h"
-#include "mono_hooks.h"
-#include "mono_hooks_internal.h"
-#include "mono_utilities.h"
+#include "funcs.h"
+#include "helpers.h"
+#include "hooks_internal.h"
 #include "nav_patch.h"
 #include "overlay.h"
+#include "shellui_hooks.h"
 #include "ui.h"
+#include "utilities.h"
 
 #include <cmath>
 #include <sys/syscall.h>
@@ -48,7 +48,7 @@ static MonoThread *worker_thread;
 
 bool (*boot_and_add)(MonoString *, void *, void *);
 
-enum { kGateAny, kGateFull, kGateMini, kGateCount };
+enum { kGateAny, kGateFull, kGateMini, kGateStore, kGateCount };
 
 static uint32_t debug_gates[kGateCount];
 
@@ -60,6 +60,10 @@ void sync_debug_gates() {
   __atomic_store_n(&debug_gates[kGateFull], menu == SHELLUI_DEBUG_MENU_FULL,
                    __ATOMIC_RELEASE);
   __atomic_store_n(&debug_gates[kGateMini], menu == SHELLUI_DEBUG_MENU_MINI,
+                   __ATOMIC_RELEASE);
+  __atomic_store_n(&debug_gates[kGateStore],
+                   menu != SHELLUI_DEBUG_MENU_OFF ||
+                       (shellui_options() & SHELLUI_OPTION_HIDE_PSN),
                    __ATOMIC_RELEASE);
 }
 
@@ -178,7 +182,7 @@ static bool queue_toolbox_hooks(MonoImage *corlib) {
 
   sync_debug_gates();
 
-  bool ok = add_debug_export("sceKernelGetUtokenStoreModeForRcmgr", kGateAny);
+  bool ok = add_debug_export("sceKernelGetUtokenStoreModeForRcmgr", kGateStore);
 
   ok &= add_debug_export("sceKernelGetDebugMenuModeForRcmgr", kGateFull);
 
@@ -219,6 +223,53 @@ static bool queue_toolbox_hooks(MonoImage *corlib) {
   ok &= add_feature(AppSystem_img, "Sce.Vsh.ShellUI.Settings.SettingsRoot",
                     "SettingsRootHandler", "OnPreCreate", 2,
                     (void *)&settings_create_detour, &settings_create_hook);
+
+  if (!add_feature(AppSystem_img, "Sce.Vsh.ShellUI.TopMenu",
+                   "SystemAreaPluginBase", "setOfflinePanel", 1,
+                   (void *)&offline_panel_detour, &offline_panel_hook))
+    hen_log(WARN, "[Home] SystemAreaPluginBase.setOfflinePanel unavailable; "
+                  "the top bar keeps its sign-in message");
+
+  if (!add_feature(get_dll_image("Sce.Vsh.Accessor.Db.dll"),
+                   "Sce.Vsh.Accessor.Db", "AppBrowseItemAccessor",
+                   "BuildWhereClause", 1, (void *)&home_where_detour,
+                   &home_where_hook))
+    hen_log(WARN, "[Home] AppBrowseItemAccessor.BuildWhereClause unavailable; "
+                  "the home row keeps its PSN tiles");
+
+  if (!add_feature(AppSystem_img, "Sce.Vsh.ShellUI.TopMenu",
+                   "SystemAreaPluginPSPlus", "Create", 0,
+                   (void *)&ps_plus_panel_detour, &ps_plus_text_hook))
+    hen_log(WARN, "[Toolbox] SystemAreaPluginPSPlus.Create unavailable; the "
+                  "toolbox keeps the PS Plus caption");
+
+  if (!add_feature(AppSystem_img, "Sce.Vsh.ShellUI.Library", "FilterListPanel",
+                   "SetFocus", 1, (void *)&library_focus_detour,
+                   &library_focus_hook))
+    hen_log(WARN, "[Home] FilterListPanel.SetFocus unavailable; the Library "
+                  "keeps Purchased");
+
+  if (!add_feature(AppSystem_img, "Sce.Vsh.ShellUI.Library", "FilterListPanel",
+                   "AddFilter", 1, (void *)&library_add_detour,
+                   &library_add_hook))
+    hen_log(WARN, "[Home] FilterListPanel.AddFilter unavailable");
+
+  if (!add_feature(AppSystem_img, "Sce.Vsh.ShellUI.Library", "FilterListPanel",
+                   "SetAreaFocus", 3, (void *)&library_area_detour,
+                   &library_area_hook))
+    hen_log(WARN, "[Home] FilterListPanel.SetAreaFocus unavailable");
+
+  if (!add_feature(AppSystem_img, "Sce.Vsh.ShellUI.Settings.Core",
+                   "SettingList", "AddListItem", 1,
+                   (void *)&settings_row_detour, &settings_row_hook))
+    hen_log(WARN, "[Settings] SettingList.AddListItem unavailable; PSN rows "
+                  "stay in Settings");
+
+  if (!add_feature(AppSystem_img, "Sce.Vsh.ShellUI.QuickMenu",
+                   "CustomMenuAddDeletePanel", "SetupPanel", 0,
+                   (void *)&quick_menu_items_detour, &quick_menu_items_hook))
+    hen_log(WARN, "[QuickMenu] CustomMenuAddDeletePanel.SetupPanel "
+                  "unavailable; Menu Items keeps its PSN entries");
 
   add_feature(AppSystem_img, appsystem_namespace, "PowerManager", "Terminate",
               0, (void *)&power_terminate_detour, &power_terminate_hook);

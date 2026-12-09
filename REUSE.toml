@@ -30,10 +30,10 @@ path = [
     "source/shellui/home/headers/nav_patch.h",
     "source/shellui/home/source/nav_patch.cpp",
     "source/shellui/home/source/source_patch.cpp",
-    "source/shellui/mono/headers/mono_helpers.h",
-    "source/shellui/mono/headers/mono_hooks.h",
-    "source/shellui/mono/headers/mono_utilities.h",
-    "source/shellui/mono/source/mono_utilities.cpp",
+    "source/shellui/mono/headers/helpers.h",
+    "source/shellui/mono/headers/shellui_hooks.h",
+    "source/shellui/mono/headers/utilities.h",
+    "source/shellui/mono/source/utilities.cpp",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2025 etaHEN / LightningMods"

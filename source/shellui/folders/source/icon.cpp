@@ -731,6 +731,7 @@ std::string folder_icon(const std::vector<std::string> &titles) {
 
     for (const std::string &file :
          {"/user/appmeta/" + title + "/icon0.png",
+          "/user/appmeta/external/" + title + "/icon0.png",
           "/user/app/" + title + "/sce_sys/icon0.png"})
       if (access(file.c_str(), R_OK) == 0) {
         files.push_back(file);

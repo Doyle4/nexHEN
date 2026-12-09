@@ -28,16 +28,16 @@ along with this program; see the file COPYING. If not, see
 #include "system_includes.h"
 #include "version.h"
 
+#include "defs.h"
 #include "folders.h"
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_helpers.h"
-#include "mono_hooks.h"
-#include "mono_hooks_internal.h"
-#include "mono_utilities.h"
+#include "funcs.h"
+#include "helpers.h"
+#include "hooks_internal.h"
 #include "nav_patch.h"
 #include "overlay.h"
+#include "shellui_hooks.h"
 #include "ui.h"
+#include "utilities.h"
 
 #include <cmath>
 #include <sys/syscall.h>
@@ -416,12 +416,12 @@ int on_press_detour(MonoObject *Instance, MonoObject *element, MonoObject *e) {
   } else if (id == "id_datetime_update") {
     ipc_send(ACTION, {(int32_t)ACTION_SYNC_CLOCK});
   } else if (id == "id_dl_cheats") {
-    int32_t source = config_integer("cheats.source", 0);
+    int32_t source = (int32_t)number_setting(SHELLUI_NUMBER_CHEAT_SOURCE);
 
     if (!ipc_send(ACTION, {(int32_t)ACTION_CHEAT_DOWNLOAD, source}))
       notify("The cheat download could not start");
   } else if (id == "id_dl_all_cheats") {
-    int32_t source = config_integer("cheats.source", 0);
+    int32_t source = (int32_t)number_setting(SHELLUI_NUMBER_CHEAT_SOURCE);
 
     if (!ipc_send(ACTION, {(int32_t)ACTION_CHEAT_DOWNLOAD_ALL, source}))
       notify("The cheat download could not start");
@@ -431,8 +431,6 @@ int on_press_detour(MonoObject *Instance, MonoObject *element, MonoObject *e) {
   } else if (id.starts_with(kPackageAllPrefix)) {
     ipc_send(INSTALL_PKG, {package_source_root(id)});
     queue_page_refresh(element, open_page.c_str());
-  } else if (id.starts_with("id_selected_cheats_repo_")) {
-    ipc_send(SET_SETTING, {"cheats.source", (int32_t)atoi(value.c_str())});
   } else if (id.starts_with(kCheatPrefix)) {
     int32_t index = atoi(id.c_str() + strlen(kCheatPrefix));
 
@@ -631,8 +629,6 @@ int on_pre_create_detour(MonoObject *Instance, MonoObject *element) {
     enabled = config_enabled("disc.eject");
   else if (id == "id_config_home_screen_show_title_ids")
     enabled = config_enabled("home_screen.show_title_ids");
-  else if (id == "id_selected_cheats_repo")
-    list_val = config_integer("cheats.source", 0);
   else if (id.starts_with(kCheatPrefix))
     enabled = std::find(cheat_enabled_ids.begin(), cheat_enabled_ids.end(),
                         id) != cheat_enabled_ids.end();
@@ -686,8 +682,8 @@ int on_pre_create_detour(MonoObject *Instance, MonoObject *element) {
 
   if (id != "id_config_overlay_colors" &&
       (id.find("_toggle_") != std::string::npos ||
-       id == "id_selected_cheats_repo" || id.starts_with(kCheatPrefix) ||
-       number_setting_index(id) >= 0 || id.starts_with("id_config_services_") ||
+       id.starts_with(kCheatPrefix) || number_setting_index(id) >= 0 ||
+       id.starts_with("id_config_services_") ||
        id.starts_with("id_config_overlay_") ||
        id.starts_with("id_config_mounts_") ||
        id.starts_with("id_config_disc_") ||

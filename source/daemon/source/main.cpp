@@ -402,7 +402,7 @@ static void *app_thread(void *) {
 
         char hook_path[64];
 
-        snprintf(hook_path, sizeof(hook_path), HEN_TMP "hooks_%s.bin",
+        snprintf(hook_path, sizeof(hook_path), SYS_TMP "hooks_%s.bin",
                  tid.c_str());
 
         if (path_exists(hook_path))
@@ -453,6 +453,8 @@ static void *app_thread(void *) {
             continue;
           }
 
+          make_plugin_executable(binding.path);
+
           const PluginCall call =
               load_plugin(current_pid, binding.path.c_str());
 
@@ -485,7 +487,7 @@ static void *app_thread(void *) {
 
 std::atomic_bool shellui_restart_requested{false};
 
-static constexpr const char *shellui_worker_file = HEN_TMP "shellui_worker.txt";
+static constexpr const char *shellui_worker_file = SYS_TMP "shellui_worker.txt";
 
 static bool worker_current(const process_info &shell, uint64_t fingerprint) {
   FILE *file = fopen(shellui_worker_file, "r");
@@ -513,7 +515,7 @@ static void note_image(const ElfImage &image) {
 
   char path[96];
 
-  snprintf(path, sizeof(path), HEN_TMP "shellui_image_%lx.txt",
+  snprintf(path, sizeof(path), SYS_TMP "shellui_image_%lx.txt",
            (unsigned long)image.base);
 
   FILE *file = fopen(path, "w");
@@ -698,7 +700,7 @@ int main() {
 #ifdef __ORBIS__
   pid_t own_pid = getpid();
 
-  write_asset(HEN_TMP "daemon.pid", reinterpret_cast<const uint8_t *>(&own_pid),
+  write_asset(SYS_TMP "daemon.pid", reinterpret_cast<const uint8_t *>(&own_pid),
               sizeof(own_pid));
   block_updates();
 
@@ -740,6 +742,7 @@ int main() {
   sleep(5);
 
   start_services();
+  start_etahen_ipc();
 
   sync_clock_at_start();
   reap_sandboxes();
@@ -749,6 +752,7 @@ int main() {
 
   autoload_payloads();
   apply_elfldr_setting();
+  start_update_check();
 
 #ifdef __PROSPERO__
 

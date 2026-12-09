@@ -17,7 +17,7 @@ along with this program; see the file COPYING. If not, see
 */
 
 #pragma once
-#include "mono_hooks.h"
+#include "shellui_hooks.h"
 
 #include <string>
 
@@ -33,6 +33,8 @@ extern unsigned settings_press_hook, settings_create_hook;
 extern unsigned option_quit_hook, option_build_hook, option_add_hook;
 extern unsigned menu_add_hook, menu_insert_hook;
 extern unsigned power_terminate_hook;
+extern unsigned offline_panel_hook, library_focus_hook, library_area_hook,
+    library_add_hook, quick_menu_items_hook, home_where_hook, settings_row_hook;
 extern void (*option_add)(MonoObject *, MonoString *, uint64_t, uint64_t,
                           MonoString *, MonoString *);
 
@@ -50,9 +52,21 @@ uint64_t menu_add_detour(MonoObject *manager, MonoObject *element,
 uint64_t menu_insert_detour(MonoObject *manager, MonoObject *element,
                             MonoString *where);
 void power_terminate_detour();
+void offline_panel_detour(MonoObject *plugin, MonoString *message);
+void library_focus_detour(MonoObject *panel, bool focus);
+void library_add_detour(MonoObject *panel, int type);
+MonoString *home_where_detour(MonoObject *accessor, MonoObject *binds);
+void library_area_detour(MonoObject *panel, void *area, void *focus,
+                         void *animate);
+void settings_row_detour(MonoObject *list, MonoObject *element);
+void quick_menu_items_detour(MonoObject *panel);
+unsigned drop_psn_menu_items(MonoObject *list);
 void ps_plus_launch_detour(MonoObject *);
 MonoString *ps_plus_launch_url_detour(MonoObject *);
 void start_settings_detour(MonoObject *instance);
+extern unsigned ps_plus_text_hook;
+MonoObject *ps_plus_panel_detour(MonoObject *plugin);
+void refresh_ps_plus_caption();
 MonoString *top_menu_string_detour(MonoString *name, MonoObject *list);
 void top_menu_image_detour(void *a, void *b, MonoString *uri, void *d, void *e,
                            void *f);

@@ -128,7 +128,7 @@ static bool load_registry(pid_t pid, std::string &path,
   }
 
   hen_tmp_prepare();
-  path = HEN_TMP "hooks_" + tid + ".bin";
+  path = SYS_TMP "hooks_" + tid + ".bin";
   records.clear();
 
   FILE *file = fopen(path.c_str(), "rb");
@@ -177,6 +177,31 @@ static bool load_registry(pid_t pid, std::string &path,
   }
 
   return ok;
+}
+
+static void undo_kstuff_stub(pid_t pid, uint64_t address) {
+  static constexpr uint8_t stub[] = {0xb8, 0x01, 0x00, 0x00, 0x00, 0xc3};
+  std::string path;
+  std::vector<persistent_hook_t> records;
+
+  if (!load_registry(pid, path, records))
+    return;
+
+  for (const auto &record : records) {
+    uint8_t current[sizeof(stub)];
+
+    if (record.address != address || record.hook_len != sizeof(stub) ||
+        pt_copyout(pid, address, current, sizeof(stub)) ||
+        memcmp(current, stub, sizeof(stub)) ||
+        pt_copyin(pid, record.original_bytes, address, sizeof(stub)))
+      continue;
+
+    hen_log(INFO,
+            "[Hook] 0x%lx in pid=%d held ps4-kstuff's stub; restored its "
+            "original bytes to hook it",
+            (unsigned long)address, (int)pid);
+    return;
+  }
 }
 
 static bool register_original(pid_t pid, persistent_hook_t &original) {
@@ -287,6 +312,8 @@ uintptr_t detour_function(pid_t pid, detour_hook *hook) {
   }
 
   uint8_t code[MAX_HOOK_LENGTH + MIN_HOOK_LENGTH]{};
+
+  undo_kstuff_stub(pid, hook->original.address);
 
   if (pt_copyout(pid, hook->original.address, code, MAX_HOOK_LENGTH)) {
     hen_log(ERROR, "[Hook] Cannot read code at 0x%lx in pid=%d: errno=%d",
@@ -506,6 +533,7 @@ int prepare_patch(pid_t pid, code_patch *patch) {
   }
 
   memset(patch->original.original_bytes, 0, MAX_HOOK_LENGTH);
+  undo_kstuff_stub(pid, patch->original.address);
 
   if (pt_copyout(pid, patch->original.address, patch->original.original_bytes,
                  patch->original.hook_len))
@@ -631,7 +659,7 @@ static bool g_registry_loaded = false;
 static std::string get_registry_path() {
   std::string tid = proc_tid(getpid());
 
-  return HEN_TMP "hooks_" + tid + ".bin";
+  return SYS_TMP "hooks_" + tid + ".bin";
 }
 
 static_assert(MIN_HOOK_LENGTH == 14, "jump encodings assume 14 bytes");

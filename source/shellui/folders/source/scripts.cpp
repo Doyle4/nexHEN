@@ -23,12 +23,12 @@ along with this program; see the file COPYING. If not, see
 #include "log.h"
 #include "system_includes.h"
 
+#include "defs.h"
 #include "folders.h"
-#include "mono_defs.h"
-#include "mono_funcs.h"
-#include "mono_hooks.h"
-#include "mono_utilities.h"
+#include "funcs.h"
 #include "nav_patch.h"
+#include "shellui_hooks.h"
+#include "utilities.h"
 
 #include <atomic>
 #include <mutex>
@@ -103,7 +103,7 @@ std::mutex apps_lock;
 std::vector<ScriptApp> script_apps;
 unsigned last_instance = 0;
 
-constexpr const char *handle_file = HEN_TMP "shellui_gchandles.txt";
+constexpr const char *handle_file = SYS_TMP "shellui_gchandles.txt";
 std::atomic<bool> apps_adopted{false};
 
 void save_handles() {

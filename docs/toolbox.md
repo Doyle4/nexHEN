@@ -44,12 +44,13 @@ The ★ nexHEN Toolbox lives in the system Settings and the quick menu. On PS4 t
 - **Plugins**: every plugin found; press one to load or unload it in the running game
   - **Plugin Autoload**: pick **Every title** or an installed game, then press a plugin to load it by itself when that title starts
 - **Cheats**: the cheats for the running game; press one to turn it on or off, switch cheat files with L1 and R1
-  - **Cheat Source** (PS5): etaHEN or GoldHEN
-  - **Download Cheats**: the latest cheats for the running game
+  - **Cheat Source**: etaHEN, GoldHEN or OnionHEN (the HEN Cheats Collection). The PS4 skips PS5 titles; the PS5 gets cheats for both consoles
+  - **Download Cheats**: the latest cheats for the running game. On PS4, cheats already in `/data/GoldHEN/cheats` are read too
   - **Download All Cheats**: every cheat there is, no game needed
 - **Configuration**: [Services](#services), [Game Overlay](#game-overlay), [System](#system), [Date and Time](#date-and-time), [Controller Shortcuts](#controller-shortcuts), [Debug](#debug)
 - **Debug Settings**: the console's own debug settings, behind a one-time warning
 - **Update nexHEN**: downloads `nexHEN-PS4.elf` or `nexHEN-PS5.elf` from the latest GitHub release and loads it only when its version and build are newer than the running one (needs the ELF Loader on)
+  - Once per boot nexHEN checks the latest release in the background and shows a notification when it is newer than the running one
   - The download is kept as `/data/nexHEN/latest.elf`. Each time nexHEN loads, it starts that file instead if it is newer, and deletes it if it is older, so a build you send yourself is never replaced by a stale one
 - **About**: version and build
   - **Credits**, **Testers**, **References**
@@ -94,6 +95,7 @@ A switch for each service in the [README](../README.md#services); each one start
 | Console Info Overlay | Console information on the home screen |
 | Mount USB and External Drives | Makes connected drives available to apps |
 | Show Title IDs on Home Screen | Title ID on each game tile |
+| Hide PSN Tiles on Home Screen | PS4 only: removes What's New, PlayStation Store and Live from PlayStation from the home row, Friends, Events, Messages and Party from the top bar, the "Sign in to PlayStation Network" message, Friends, Online Status, Broadcast, Party and Share Play from the quick menu, the account section and Purchased from the Library, and System Software Update, Notifications When Friends Go Online, Saved Data in Online Storage, Auto-Upload and Transfer Data from Another PS4 from Settings |
 | Close Disc Player on Load | Closes the disc player once nexHEN has loaded from it |
 | Eject Disc on Load | Ejects the disc nexHEN was loaded from |
 | Remote Play | Pair a phone, PC or handheld with the console |
