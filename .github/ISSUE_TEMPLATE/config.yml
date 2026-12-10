@@ -18,4 +18,4 @@ blank_issues_enabled: false
 contact_links:
   - name: Community Discord
     url: https://discord.gg/RjG4Whf
-    about: Chat with the community. This is not a support server, so please report bugs here on GitHub.
+    about: Community discussion. For questions or bug reports, use the matching GitHub issue form.

@@ -1,8 +1,8 @@
 # Copyright (C) 2026 ItsJokerZz
 #
 # This program is free software; you can redistribute it and/or modify it
-# under the terms of the GNU General Public License as published by the
-# Free Software Foundation; either version 3, or (at your option) any
+# under the terms of the GNU General Public License as published by
+# the Free Software Foundation; either version 3, or (at your option) any
 # later version.
 #
 # This program is distributed in the hope that it will be useful,
@@ -15,10 +15,15 @@
 # <http://www.gnu.org/licenses/>.
 
 name: Bug report
-description: Something in nexHEN is broken or not working as expected.
+description: Report a reproducible problem with nexHEN.
 title: "[Bug] "
 labels: ["bug"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Please report one problem per issue. Search existing issues first, then include the steps and details below. If nexHEN crashed or the console showed an error, include that too.
+
   - type: dropdown
     id: console
     attributes:
@@ -32,7 +37,8 @@ body:
   - type: input
     id: firmware
     attributes:
-      label: Firmware
+      label: System software version
+      description: Include the full firmware version shown in System Settings.
       placeholder: e.g. 11.00
     validations:
       required: true
@@ -40,58 +46,92 @@ body:
   - type: input
     id: version
     attributes:
-      label: nexHEN version
-      description: Shown on the toolbox About page.
-      placeholder: e.g. v1.00 (build 900)
+      label: nexHEN version and build
+      description: Find this in Toolbox > About. If nexHEN will not start, say so.
+      placeholder: e.g. v1.05 (build 62)
     validations:
       required: true
 
   - type: dropdown
     id: area
     attributes:
-      label: Area
+      label: Where did the problem happen?
       options:
-        - Loading nexHEN
-        - Toolbox
-        - Home screen / folders
+        - Loading or starting nexHEN
+        - Toolbox or settings
+        - Home screen or folders
         - Game overlay
-        - Payloads / plugins
+        - Payloads or plugins
         - Cheats
         - Package installer
-        - Services
-        - System (fan, drives, disc, date and time)
+        - FTP or other services
+        - Fan, drives, disc, or date and time
         - Other
     validations:
       required: true
 
   - type: textarea
-    id: description
+    id: steps
     attributes:
-      label: What happened?
-      description: What you did, what you expected, and what happened instead. Say if the console crashed or shut down.
+      label: Steps to reproduce
+      description: List the actions in order. Include the game, file, menu, or service involved when relevant.
       placeholder: |
-        1. Opened the toolbox
-        2. Went to ...
-        3. The console shut down instead of ...
+        1. Start nexHEN using ...
+        2. Open ...
+        3. Select ...
     validations:
       required: true
 
-  - type: input
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+      placeholder: Describe the expected result.
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Include exact error text or codes. Say whether the app, ShellUI, or console froze, restarted, or shut down.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Often, but not every time
+        - Occasionally
+        - Happened once
+    validations:
+      required: true
+
+  - type: textarea
     id: setup
     attributes:
-      label: How was nexHEN loaded, and what else was running?
-      placeholder: e.g. nexHEN.elf to port 9021, no other payloads
+      label: How did you load nexHEN, and what else was running?
+      description: Include the exploit or loader, other HENs, payloads, plugins, and relevant settings. Write "nothing else" if applicable.
+      placeholder: e.g. WebKit exploit, launched from Payload Manager; Kstuff and nanoDNS loaded first
 
   - type: textarea
     id: logs
     attributes:
       label: Logs and screenshots
-      description: A kernel log from port 3232 helps the most. Attach files or drag images here.
+      description: |
+        Attach files rather than pasting very long logs. Logs are in `/data/nexHEN/logs/` (`bootstrapper.txt`, `daemon.txt`, and, if present, `shellui.txt`). For a crash or restart, a klog captured with klogsrv on port 3232 is useful.
+
+        If ShellUI crashes or reloads, set `dump_rnps = true` under `[general.debug]` in `/data/nexHEN/config.ini`, reproduce the problem, and attach the files from `/data/nexHEN/dumps/`. Turn the setting off after collecting them.
+
+        Remove PSN IDs, account names, IP addresses, or other private details before posting. If you cannot get logs, say so and submit the report anyway.
 
   - type: checkboxes
     id: checks
     attributes:
-      label: Checklist
+      label: Before submitting
       options:
-        - label: I searched the existing issues and am on the latest release.
+        - label: I searched the existing issues for the same problem.
           required: true
