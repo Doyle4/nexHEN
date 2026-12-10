@@ -164,7 +164,7 @@ $(LOADER_BLOB): $(LOADER_XZ)
 	cd $(GEN) && $(BLOB_OBJCOPY) -I binary -O elf64-x86-64 -B i386:x86-64 elfldr.elf.xz $(abspath $@)
 endif
 
-HEN_VERSION = $(shell sed -n 's/^\#define $(PLATFORM)_VERSION "\([^"]*\)"/\1/p' ../common/source/version.cpp)
+HEN_VERSION = $(shell sed -n 's/^\#define VERSION_NAME "\([^"]*\)"/\1/p' ../common/source/version.cpp)
 HEN_BUILD = $(shell sed -n 's/^\#define $(PLATFORM)_BUILD "\([0-9]*\)"/\1/p' ../common/source/version.cpp)
 
 $(ELF_STUB_OBJ)/bootstrap_elf_xz.o: $(SRC)/bootstrap_elf_xz.c ../common/source/version.cpp $(XZ_HEADER) $(HDR)/elf_exec.h $(ELF_SIZE) $(ELF_STUB_DEPS) $(SHAREDINC)/globals.h $(SHAREDINC)/payload.h $(XZ_CONFIG)/xz_config.h
